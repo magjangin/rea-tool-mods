@@ -1,3 +1,5 @@
+using System;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using Avalonia.Controls;
@@ -26,13 +28,21 @@ public partial class MainWindow : Window
     {
         if (DataContext is not MainViewModel vm) return;
 
-        var files = e.DataTransfer.TryGetFiles();
-        if (files == null || files.Length == 0) return;
-
-        var first = files[0].Path.LocalPath;
-        if (!string.IsNullOrWhiteSpace(first))
+        try
         {
-            await vm.HandleDroppedPathAsync(first);
+            var files = e.DataTransfer.TryGetFiles();
+            if (files == null || files.Length == 0) return;
+
+            var first = files[0].Path.LocalPath;
+            if (!string.IsNullOrWhiteSpace(first))
+            {
+                await vm.HandleDroppedPathAsync(first);
+            }
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"[MainWindow.OnDrop] 드롭 처리 오류: {ex}");
+            vm.StatusMessage = $"❌ 드롭 처리 오류: {ex.Message}";
         }
     }
 }

@@ -103,7 +103,7 @@ public static class WorkspaceInspector
                     changed = info.Length != meta.TargetSize || info.LastWriteTimeUtc != meta.TargetLastWriteUtc;
                 }
             }
-            catch { }
+            catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[WorkspaceInspector] 대상 파일 비교 실패: {ex.Message}"); }
         }
 
         var artifacts = ScanArtifacts(workDir);
