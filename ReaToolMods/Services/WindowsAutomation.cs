@@ -99,7 +99,7 @@ public static class WindowsAutomation
                     }
                 }
             }
-            catch { }
+            catch (Exception ex) { Debug.WriteLine($"[WindowsAutomation] 창 열거 오류: {ex.Message}"); }
 
             return true;
         }, IntPtr.Zero);
@@ -107,9 +107,10 @@ public static class WindowsAutomation
         // 프로세스 MainWindowHandle 대체 검색
         if (foundHwnd == IntPtr.Zero && !string.IsNullOrEmpty(processNameKeyword))
         {
+            Process[]? procs = null;
             try
             {
-                var procs = Process.GetProcessesByName(processNameKeyword);
+                procs = Process.GetProcessesByName(processNameKeyword);
                 foreach (var p in procs)
                 {
                     if (p.MainWindowHandle != IntPtr.Zero)
@@ -118,7 +119,14 @@ public static class WindowsAutomation
                     }
                 }
             }
-            catch { }
+            catch (Exception ex) { Debug.WriteLine($"[WindowsAutomation] 프로세스 창 핸들 조회 실패: {ex.Message}"); }
+            finally
+            {
+                if (procs != null)
+                {
+                    foreach (var p in procs) p.Dispose();
+                }
+            }
         }
 
         return foundHwnd;

@@ -493,7 +493,7 @@ public static partial class TargetDetector
                 if (m.Success) return m.Groups[1].Value;
             }
         }
-        catch { }
+        catch (Exception ex) { Debug.WriteLine($"[TargetDetector] exe 버전 리소스 검사 실패: {ex.Message}"); }
 
         foreach (var name in new[] { "globalgamemanagers", "data.unity3d", "mainData" })
         {
@@ -554,7 +554,7 @@ public static partial class TargetDetector
                         root = dir;
                     }
                 }
-                catch { }
+                catch (Exception ex) { Debug.WriteLine($"[TargetDetector] Unreal 버전 리소스 검사 실패: {ex.Message}"); }
             }
         }
 
@@ -574,7 +574,7 @@ public static partial class TargetDetector
                 hasIoStore = Directory.EnumerateFiles(paksDir, "*.utoc").Any() || Directory.EnumerateFiles(paksDir, "*.ucas").Any();
             }
         }
-        catch { }
+        catch (Exception ex) { Debug.WriteLine($"[TargetDetector] Unreal Paks 검사 실패: {ex.Message}"); }
 
         r.UnrealVersion = hasIoStore ? "UE5" : "UE4/UE5";
         r.Evidence.Add($"Unreal Engine ({r.UnrealVersion}) 프로젝트");
@@ -623,7 +623,7 @@ public static partial class TargetDetector
                 return true;
             }
         }
-        catch { }
+        catch (Exception ex) { Debug.WriteLine($"[TargetDetector] Godot 검사 실패: {ex.Message}"); }
         return false;
     }
 
@@ -670,7 +670,7 @@ public static partial class TargetDetector
                 r.Warnings.Add("BattlEye 감지 — 오프라인 모드 실행 시 안티치트 우회 필요");
             }
         }
-        catch { }
+        catch (Exception ex) { Debug.WriteLine($"[TargetDetector] Steam/안티치트 검사 실패: {ex.Message}"); }
     }
 
     /// <summary>

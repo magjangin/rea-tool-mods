@@ -332,7 +332,7 @@ public partial class MainViewModel : ViewModelBase
             var name = Path.GetFileNameWithoutExtension(target.TrimEnd('\\', '/'));
             if (!string.IsNullOrWhiteSpace(name)) baseName = name;
         }
-        catch { }
+        catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[MainViewModel] 대상 이름 추출 실패: {ex.Message}"); }
 
         var auto = Path.Combine(ReposRoot, baseName + _profile.FolderSuffix);
         SetWorkDir(Directory.Exists(auto) ? auto : FindExistingWorkspace(baseName, target) ?? auto);
@@ -393,7 +393,7 @@ public partial class MainViewModel : ViewModelBase
                     searchRoots.Add(grandParent);
             }
         }
-        catch { }
+        catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[MainViewModel] 상위 폴더 탐색 실패: {ex.Message}"); }
 
         foreach (var root in searchRoots)
         {
@@ -417,7 +417,7 @@ public partial class MainViewModel : ViewModelBase
                     }
                 }
             }
-            catch { }
+            catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[MainViewModel] 기존 작업 폴더 탐색 실패 ({root}): {ex.Message}"); }
         }
 
         return null;
