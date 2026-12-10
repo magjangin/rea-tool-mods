@@ -1,9 +1,11 @@
 using System;
 using System.Diagnostics;
+using System.Threading;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Input.Platform;
+using Avalonia.Threading;
 
 namespace ReaToolMods.Services;
 
@@ -18,10 +20,10 @@ public static class ClipboardService
         {
             try
             {
-                if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime { MainWindow.Clipboard: { } clipboard })
+                if (Application.Current != null)
                 {
-                    await clipboard.SetTextAsync(text);
-                    return true;
+                    var copied = await TrySetAvaloniaClipboardAsync(text);
+                    if (copied) return true;
                 }
             }
             catch
@@ -44,12 +46,40 @@ public static class ClipboardService
             if (proc == null) return false;
             await proc.StandardInput.WriteAsync(text);
             proc.StandardInput.Close();
-            await proc.WaitForExitAsync();
-            return proc.ExitCode == 0;
+
+            using var cts = new CancellationTokenSource(5000);
+            try
+            {
+                await proc.WaitForExitAsync(cts.Token);
+                return proc.ExitCode == 0;
+            }
+            catch (OperationCanceledException)
+            {
+                try { proc.Kill(entireProcessTree: true); } catch { }
+                return false;
+            }
         }
         catch
         {
             return false;
         }
+    }
+
+    private static async Task<bool> TrySetAvaloniaClipboardAsync(string text)
+    {
+        static async Task<bool> SetOnUiAsync(string value)
+        {
+            if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime { MainWindow.Clipboard: { } clipboard })
+            {
+                await clipboard.SetTextAsync(value);
+                return true;
+            }
+            return false;
+        }
+
+        if (Dispatcher.UIThread.CheckAccess())
+            return await SetOnUiAsync(text);
+
+        return await Dispatcher.UIThread.InvokeAsync(() => SetOnUiAsync(text));
     }
 }
