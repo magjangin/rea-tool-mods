@@ -1,9 +1,8 @@
 using System;
 using System.Diagnostics;
-using System.IO;
-using System.Linq;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Platform.Storage;
 using ReaToolMods.ViewModels;
 
 namespace ReaToolMods.Views;
@@ -33,7 +32,7 @@ public partial class MainWindow : Window
             var files = e.DataTransfer.TryGetFiles();
             if (files == null || files.Length == 0) return;
 
-            var first = files[0].Path.LocalPath;
+            var first = files[0].TryGetLocalPath() ?? (files[0].Path.IsAbsoluteUri ? files[0].Path.LocalPath : null);
             if (!string.IsNullOrWhiteSpace(first))
             {
                 await vm.HandleDroppedPathAsync(first);
