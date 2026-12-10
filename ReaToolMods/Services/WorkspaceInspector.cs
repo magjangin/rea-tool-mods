@@ -146,16 +146,14 @@ public static class WorkspaceInspector
             var dummyDir = Path.Combine(dumpDir, "DummyDll");
             if (Directory.Exists(dummyDir))
             {
-                dummyDllCount = Directory.EnumerateFiles(dummyDir, "*.dll").Count();
+                foreach (var _ in Directory.EnumerateFiles(dummyDir, "*.dll")) dummyDllCount++;
             }
         }
 
         var hasCpp2IlOut = Directory.Exists(Path.Combine(workDir, "cpp2il_out"));
 
         var slicesDir = Path.Combine(workDir, "slices");
-        var slices = Directory.Exists(slicesDir)
-            ? Directory.EnumerateFiles(slicesDir, "*.dll").Select(Path.GetFileName).Where(n => n != null).Cast<string>().ToList()
-            : (IReadOnlyList<string>)[];
+        var slices = CollectFileNames(slicesDir, "*.dll");
 
         var hasSrc = Directory.Exists(Path.Combine(workDir, "src"));
         var hasJadxSrc = Directory.Exists(Path.Combine(workDir, "jadx_src"));
@@ -168,9 +166,7 @@ public static class WorkspaceInspector
             File.Exists(Path.Combine(modDir, "package.json")));
 
         var docsDir = Path.Combine(workDir, "docs");
-        var docs = Directory.Exists(docsDir)
-            ? Directory.EnumerateFiles(docsDir, "*.md").Select(Path.GetFileName).Where(n => n != null).Cast<string>().ToList()
-            : (IReadOnlyList<string>)[];
+        var docs = CollectFileNames(docsDir, "*.md");
 
         var hasArchive = Directory.Exists(Path.Combine(workDir, "archive"));
 
@@ -187,6 +183,18 @@ public static class WorkspaceInspector
             hasModProject,
             docs,
             hasArchive);
+    }
+
+    private static IReadOnlyList<string> CollectFileNames(string dir, string pattern)
+    {
+        if (!Directory.Exists(dir)) return [];
+        var list = new List<string>();
+        foreach (var path in Directory.EnumerateFiles(dir, pattern))
+        {
+            var name = Path.GetFileName(path);
+            if (!string.IsNullOrEmpty(name)) list.Add(name);
+        }
+        return list;
     }
 
     private static string FormatFileSize(long bytes)
@@ -263,7 +271,8 @@ public static class WorkspaceInspector
                 using var reader = new StreamReader(fs);
                 var allLines = new List<string>();
                 while (reader.ReadLine() is { } line) allLines.Add(line);
-                var tail = string.Join(Environment.NewLine, allLines.Skip(Math.Max(0, allLines.Count - maxLines))).Trim();
+                var startIdx = Math.Max(0, allLines.Count - maxLines);
+                var tail = string.Join(Environment.NewLine, allLines.GetRange(startIdx, allLines.Count - startIdx)).Trim();
                 return tail.Length > 0 ? tail : null;
             }
 
@@ -272,8 +281,10 @@ public static class WorkspaceInspector
             using var tailReader = new StreamReader(fs);
             var content = tailReader.ReadToEnd();
             var lines = content.Split('\n');
-            var selected = lines.Skip(Math.Max(0, lines.Length - maxLines)).Select(l => l.TrimEnd('\r'));
-            var result = string.Join(Environment.NewLine, selected).Trim();
+            var start = Math.Max(0, lines.Length - maxLines);
+            for (var i = start; i < lines.Length; i++)
+                lines[i] = lines[i].TrimEnd('\r');
+            var result = string.Join(Environment.NewLine, lines, start, lines.Length - start).Trim();
             return result.Length > 0 ? result : null;
         }
         catch
