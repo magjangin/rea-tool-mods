@@ -70,12 +70,13 @@ public static class WindowsAutomation
             if (!IsWindowVisible(hWnd)) return true;
 
             int len = GetWindowTextLength(hWnd);
-            StringBuilder sb = new StringBuilder(len + 1);
+            string title = "";
             if (len > 0)
             {
+                var sb = new StringBuilder(len + 1);
                 GetWindowText(hWnd, sb, sb.Capacity);
+                title = sb.ToString();
             }
-            string title = sb.ToString();
 
             GetWindowThreadProcessId(hWnd, out uint pid);
             if (pid == Environment.ProcessId) return true; // 이 앱 자신의 창은 제외
@@ -155,11 +156,17 @@ public static class WindowsAutomation
 
         if (fgThread != curThread && fgThread != 0)
         {
-            AttachThreadInput(curThread, fgThread, true);
-            ShowWindow(hWnd, SW_RESTORE);
-            BringWindowToTop(hWnd);
-            SetForegroundWindow(hWnd);
-            AttachThreadInput(curThread, fgThread, false);
+            bool attached = AttachThreadInput(curThread, fgThread, true);
+            try
+            {
+                ShowWindow(hWnd, SW_RESTORE);
+                BringWindowToTop(hWnd);
+                SetForegroundWindow(hWnd);
+            }
+            finally
+            {
+                if (attached) AttachThreadInput(curThread, fgThread, false);
+            }
         }
         else
         {

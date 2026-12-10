@@ -710,6 +710,12 @@ Skip("C.VM", "작업 폴더 선택 시 이전 대상 복원", "폴더 선택 대
     Check("D.내성", "MainViewModel AppVersion/Title 어셈블리 버전 동기화",
         vm.AppVersion == "v1.6.0" && vm.Title.Contains("v1.6.0"),
         $"AppVersion={vm.AppVersion}, Title={vm.Title}");
+
+    // 9. Win32 창 검색 빈/미존재 키워드 안전성 및 EnvironmentChecker 예외 방어
+    var missingHwnd = WindowsAutomation.FindOpenWindow("__nonexistent_rea_proc__", "__nonexistent_rea_title__");
+    Check("D.내성", "WindowsAutomation 미존재 창 검색 시 IntPtr.Zero 반환",
+        missingHwnd == IntPtr.Zero,
+        $"hwnd={missingHwnd}");
 }
 
 // ───────── 결과 ─────────
