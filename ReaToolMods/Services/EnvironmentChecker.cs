@@ -167,7 +167,7 @@ public static partial class EnvironmentChecker
 
         var exe = Path.Combine(bin, "Nox.exe");
         var version = File.Exists(exe) ? FileVersionInfo.GetVersionInfo(exe).ProductVersion?.TrimStart('V', 'v', '.') : null;
-        var running = Process.GetProcessesByName("Nox").Length > 0 || Process.GetProcessesByName("NoxVMHandle").Length > 0;
+        var running = HasAnyProcessRunning("Nox", "NoxVMHandle");
         var hasAdb = File.Exists(Path.Combine(bin, "nox_adb.exe"));
         var detail = $"{(version != null ? $"v{version} · " : "")}{(running ? "실행 중" : "실행 안 됨")}" +
                      $"{(hasAdb ? " · nox_adb 있음" : "")} — {bin}";
@@ -354,6 +354,31 @@ public static partial class EnvironmentChecker
         {
             return (false, ex.Message);
         }
+    }
+
+    private static bool HasAnyProcessRunning(params string[] processNames)
+    {
+        foreach (var name in processNames)
+        {
+            Process[]? procs = null;
+            try
+            {
+                procs = Process.GetProcessesByName(name);
+                if (procs.Length > 0) return true;
+            }
+            catch
+            {
+                // 접근 권한 등으로 조회 실패 시 무시
+            }
+            finally
+            {
+                if (procs != null)
+                {
+                    foreach (var p in procs) p.Dispose();
+                }
+            }
+        }
+        return false;
     }
 
     private static string Shorten(string s) => s.Length > 80 ? s[..80] + "…" : s;
