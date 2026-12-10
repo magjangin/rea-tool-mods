@@ -21,6 +21,7 @@ namespace ReaToolMods.ViewModels;
 public partial class MainViewModel : ViewModelBase
 {
     private const string PreferredReposRoot = @"H:\source\repos";
+    private static readonly string[] LegacyPromptFiles = ["claude_prompt.md", "antigravity_prompt.md"];
 
     private readonly List<TargetButtonViewModel> _targetButtons;
     private TargetProfile _profile = TargetCatalog.Get(TargetKind.Exe);
@@ -149,7 +150,8 @@ public partial class MainViewModel : ViewModelBase
 
             if (files.Count > 0)
             {
-                var path = files[0].Path.LocalPath;
+                var path = files[0].TryGetLocalPath() ?? files[0].Path.LocalPath;
+                if (string.IsNullOrWhiteSpace(path)) return;
                 SetTarget(path);
                 await LoadTargetAsync(path);
             }
@@ -174,7 +176,8 @@ public partial class MainViewModel : ViewModelBase
             });
             if (folders.Count == 0) return;
 
-            var folder = folders[0].Path.LocalPath;
+            var folder = folders[0].TryGetLocalPath() ?? folders[0].Path.LocalPath;
+            if (string.IsNullOrWhiteSpace(folder)) return;
             SetWorkDir(folder);
             _workDirPinned = true;
 
@@ -423,7 +426,7 @@ public partial class MainViewModel : ViewModelBase
                     }
 
                     // v1.3 이전 버전이 남긴 프롬프트 파일
-                    foreach (var legacy in new[] { "claude_prompt.md", "antigravity_prompt.md" })
+                    foreach (var legacy in LegacyPromptFiles)
                     {
                         var file = Path.Combine(dir, legacy);
                         if (File.Exists(file) && File.ReadAllText(file).Contains(target, StringComparison.OrdinalIgnoreCase))
@@ -489,7 +492,11 @@ public partial class MainViewModel : ViewModelBase
         var missing = EnvironmentChecks.Count(c => c.Status == CheckStatus.Missing);
 
         var tools = ToolLocator.LocateAll();
-        var missingForTarget = _profile.RequiredTools.Select(id => tools[id]).Where(t => !t.Found).Select(t => t.DisplayName).ToList();
+        var missingForTarget = _profile.RequiredTools
+            .Select(id => tools.TryGetValue(id, out var t) ? t : null)
+            .Where(t => t is { Found: false })
+            .Select(t => t!.DisplayName)
+            .ToList();
         var targetPart = missingForTarget.Count == 0
             ? $"[{_profile.ShortName}]에 필요한 도구 모두 준비됨"
             : $"[{_profile.ShortName}]에 필요한 도구 누락: {string.Join(", ", missingForTarget)}";

@@ -732,6 +732,24 @@ Skip("C.VM", "작업 폴더 선택 시 이전 대상 복원", "폴더 선택 대
     Check("D.내성", "다수 엔트리 APK(1,500+) 1-pass 판별 및 Unity 버전 파싱",
         bigDetect.Kind == TargetKind.UnityApk && bigDetect.UnityVersion == "2022.3.10f1" && bigDetect.MetadataVersion == 31,
         $"Kind={bigDetect.Kind}, Unity={bigDetect.UnityVersion}, Meta={bigDetect.MetadataVersion}");
+
+    // 11. PromptBuilder 불완전한 Tools 딕셔너리 방어 및 WorkspaceInspector 깨진 JSON 내성 검증
+    var emptyToolsCtx = new PromptContext(
+        TargetCatalog.Get(TargetKind.UnityIl2Cpp),
+        il2Exe,
+        artWork,
+        null,
+        WorkspaceState.Missing,
+        new Dictionary<ToolId, ToolLocation>());
+    var fallbackPrompt = PromptBuilder.Build(emptyToolsCtx);
+    var corruptWork = Path.Combine(work, "CorruptMetaWork");
+    Directory.CreateDirectory(Path.Combine(corruptWork, WorkspaceInspector.MetaDirName));
+    File.WriteAllText(Path.Combine(corruptWork, WorkspaceInspector.MetaDirName, "workspace.json"), "{broken json");
+    File.WriteAllText(Path.Combine(corruptWork, "PROGRESS.md"), "");
+    var corruptWs = WorkspaceInspector.Inspect(corruptWork, il2Exe);
+    Check("D.내성", "PromptBuilder 빈 도구 맵 방어 및 WorkspaceInspector 깨진 JSON 내성",
+        fallbackPrompt.Contains("도구 정보를 찾을 수 없음") && corruptWs.Metadata == null && corruptWs.ProgressTail == null,
+        $"promptLen={fallbackPrompt.Length}");
 }
 
 // ───────── 결과 ─────────

@@ -172,7 +172,11 @@ public static class PromptBuilder
         sb.AppendLine("수행 지침의 명령에 쓰인 도구 이름(`ilspycmd`, `adb` 등)은 아래 경로로 실행해줘.");
         foreach (var id in ctx.Profile.RequiredTools)
         {
-            var t = ctx.Tools[id];
+            if (!ctx.Tools.TryGetValue(id, out var t))
+            {
+                sb.AppendLine($"- {id}: ❌ 도구 정보를 찾을 수 없음");
+                continue;
+            }
             sb.AppendLine(t.Found
                 ? $"- {t.DisplayName} (`{t.CommandName}`): `{t.Path}`"
                 : $"- {t.DisplayName} (`{t.CommandName}`): ❌ 설치되지 않음 → {t.InstallHint}. 설치할 수 없으면 해당 단계는 멈추고 알려줘.");
@@ -189,7 +193,7 @@ public static class PromptBuilder
                           "보고 싶은 함수만 `pe_slice`로 조각 PE(수백 KB)를 만들어 열면 1분 안에 의사코드가 나와.");
             sb.AppendLine("- REA가 앞선 호출 때문에 계속 응답이 없으면 `binary_session`으로 상태를 확인하고, 그래도 막혀 있으면 REA MCP 서버를 다시 시작해 달라고 내게 말해줘.");
         }
-        if (ctx.Profile.RequiredTools.Any(id => ctx.Tools[id].Path?.Contains(' ') == true))
+        if (ctx.Profile.RequiredTools.Any(id => ctx.Tools.TryGetValue(id, out var t) && t.Path?.Contains(' ') == true))
             sb.AppendLine("- 경로에 공백이 있으므로 PowerShell에서는 `& \"경로\" 인자` 형태로 실행해줘.");
         sb.AppendLine();
     }
@@ -624,7 +628,8 @@ public static class PromptBuilder
     private static string Tar => $"\"{Path.Combine(Environment.SystemDirectory, "tar.exe")}\"";
 
     /// <summary>단계 안에서는 짧은 도구 이름을 쓰고, 실제 경로는 '사용할 도구' 섹션에 한 번만 적습니다.</summary>
-    private static string Tool(PromptContext ctx, ToolId id) => ctx.Tools[id].CommandName;
+    private static string Tool(PromptContext ctx, ToolId id) =>
+        ctx.Tools.TryGetValue(id, out var tool) ? tool.CommandName : id.ToString().ToLowerInvariant();
 
     /// <summary>큰 PE를 조각 내서 REA로 여는 타겟인지 (IL2CPP의 GameAssembly.dll, 네이티브 EXE)</summary>
     private static bool UsesSlicer(PromptContext ctx) => ctx.Profile.RequiredTools.Contains(ToolId.PeSlice);
