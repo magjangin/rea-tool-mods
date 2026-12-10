@@ -716,6 +716,22 @@ Skip("C.VM", "작업 폴더 선택 시 이전 대상 복원", "폴더 선택 대
     Check("D.내성", "WindowsAutomation 미존재 창 검색 시 IntPtr.Zero 반환",
         missingHwnd == IntPtr.Zero,
         $"hwnd={missingHwnd}");
+
+    // 10. 다수 엔트리 ZIP(1,500개) 1-pass 판별 및 ArrayPool Unity 버전 파싱 검증
+    var manyEntries = Enumerable.Range(0, 1500)
+        .Select(i => ($"assets/data/chunk_{i:D4}.bin", new byte[] { 1 }))
+        .Concat([
+            ("classes.dex", new byte[] { 1 }),
+            ("lib/arm64-v8a/libil2cpp.so", ArmElf()),
+            ("assets/bin/Data/Managed/Metadata/global-metadata.dat", Meta(31)),
+            ("assets/bin/Data/globalgamemanagers", ggm)
+        ])
+        .ToArray();
+    var bigApk = Zip(Path.Combine(fx, "many_entries_unity.apk"), manyEntries);
+    var bigDetect = TargetDetector.Detect(bigApk);
+    Check("D.내성", "다수 엔트리 APK(1,500+) 1-pass 판별 및 Unity 버전 파싱",
+        bigDetect.Kind == TargetKind.UnityApk && bigDetect.UnityVersion == "2022.3.10f1" && bigDetect.MetadataVersion == 31,
+        $"Kind={bigDetect.Kind}, Unity={bigDetect.UnityVersion}, Meta={bigDetect.MetadataVersion}");
 }
 
 // ───────── 결과 ─────────

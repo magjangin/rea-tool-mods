@@ -1,4 +1,5 @@
 using System;
+using System.Buffers;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -587,8 +588,10 @@ public static partial class TargetDetector
 
     private static void DetectUnrealModLoaders(string root, string binDir, DetectionResult r)
     {
-        var dirsToCheck = new[] { binDir, root };
-        foreach (var d in dirsToCheck.Distinct())
+        Span<string> dirs = string.Equals(binDir, root, StringComparison.OrdinalIgnoreCase)
+            ? [binDir]
+            : [binDir, root];
+        foreach (var d in dirs)
         {
             var ue4ssDll = Path.Combine(d, "ue4ss.dll");
             var ue4ssIni = Path.Combine(d, "UE4SS-settings.ini");
@@ -599,11 +602,19 @@ public static partial class TargetDetector
             if (File.Exists(ue4ssDll) || File.Exists(ue4ssIni))
             {
                 var proxy = File.Exists(dwmapi) ? "dwmapi.dll" : (File.Exists(xinput) ? "xinput1_3.dll" : "직접 주입");
-                var modCount = Directory.Exists(modsDir) ? Directory.EnumerateDirectories(modsDir).Count() : 0;
+                var modCount = CountDirectories(modsDir);
                 r.ModLoaders.Add($"UE4SS (프록시: {proxy}, 모드 {modCount}개)");
                 break;
             }
         }
+    }
+
+    private static int CountDirectories(string dir)
+    {
+        if (!Directory.Exists(dir)) return 0;
+        var count = 0;
+        foreach (var _ in Directory.EnumerateDirectories(dir)) count++;
+        return count;
     }
 
     /// <summary>
@@ -706,9 +717,10 @@ public static partial class TargetDetector
     {
         try
         {
-            return Directory.Exists(dir)
-                ? Directory.EnumerateFiles(dir, "*.dll", SearchOption.AllDirectories).Count()
-                : 0;
+            if (!Directory.Exists(dir)) return 0;
+            var count = 0;
+            foreach (var _ in Directory.EnumerateFiles(dir, "*.dll", SearchOption.AllDirectories)) count++;
+            return count;
         }
         catch
         {
@@ -901,15 +913,31 @@ public static partial class TargetDetector
     /// </summary>
     private static bool ApplyUnityMarkers(IReadOnlyCollection<string> names, DetectionResult r, TargetKind unityKind)
     {
-        bool Any(Func<string, bool> predicate) => names.Any(n => predicate(n.ToLowerInvariant()));
+        bool il2cppLib = false, metadata = false, monoAssembly = false, unityRuntime = false;
 
-        var il2cppLib = Any(n => n.EndsWith("/libil2cpp.so") || n.EndsWith("gameassembly.dll") ||
-                                 n.EndsWith("gameassembly.dylib") || n.EndsWith("unityframework.framework/unityframework"));
-        var metadata = Any(n => n.EndsWith("metadata/global-metadata.dat"));
-        var monoAssembly = Any(n => n.EndsWith("managed/assembly-csharp.dll"));
-        var unityRuntime = Any(n => n.EndsWith("/libunity.so") || n.EndsWith("unityplayer.dll") ||
-                                    n.EndsWith("unityplayer.dylib") || n.EndsWith("data/globalgamemanagers") ||
-                                    n.EndsWith("data/data.unity3d"));
+        foreach (var n in names)
+        {
+            if (!il2cppLib && (n.EndsWith("/libil2cpp.so", StringComparison.OrdinalIgnoreCase) ||
+                               n.EndsWith("gameassembly.dll", StringComparison.OrdinalIgnoreCase) ||
+                               n.EndsWith("gameassembly.dylib", StringComparison.OrdinalIgnoreCase) ||
+                               n.EndsWith("unityframework.framework/unityframework", StringComparison.OrdinalIgnoreCase)))
+                il2cppLib = true;
+
+            if (!metadata && n.EndsWith("metadata/global-metadata.dat", StringComparison.OrdinalIgnoreCase))
+                metadata = true;
+
+            if (!monoAssembly && n.EndsWith("managed/assembly-csharp.dll", StringComparison.OrdinalIgnoreCase))
+                monoAssembly = true;
+
+            if (!unityRuntime && (n.EndsWith("/libunity.so", StringComparison.OrdinalIgnoreCase) ||
+                                  n.EndsWith("unityplayer.dll", StringComparison.OrdinalIgnoreCase) ||
+                                  n.EndsWith("unityplayer.dylib", StringComparison.OrdinalIgnoreCase) ||
+                                  n.EndsWith("data/globalgamemanagers", StringComparison.OrdinalIgnoreCase) ||
+                                  n.EndsWith("data/data.unity3d", StringComparison.OrdinalIgnoreCase)))
+                unityRuntime = true;
+
+            if (il2cppLib && metadata && monoAssembly && unityRuntime) break;
+        }
 
         if (!il2cppLib && !metadata && !monoAssembly && !unityRuntime) return false;
 
@@ -953,11 +981,18 @@ public static partial class TargetDetector
     {
         using (stream)
         {
-            var buffer = new byte[16384];
-            var n = stream.Read(buffer, 0, buffer.Length);
-            if (n <= 0) return null;
-            var m = UnityVersionRegex().Match(Encoding.ASCII.GetString(buffer, 0, n));
-            return m.Success ? m.Groups[1].Value : null;
+            var buffer = ArrayPool<byte>.Shared.Rent(16384);
+            try
+            {
+                var n = stream.Read(buffer, 0, 16384);
+                if (n <= 0) return null;
+                var m = UnityVersionRegex().Match(Encoding.ASCII.GetString(buffer, 0, n));
+                return m.Success ? m.Groups[1].Value : null;
+            }
+            finally
+            {
+                ArrayPool<byte>.Shared.Return(buffer);
+            }
         }
     }
 
