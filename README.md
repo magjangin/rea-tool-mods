@@ -208,7 +208,8 @@ rea-tool-mods/
 - 🧩 **Godot 엔진 감지 및 PCK 언팩 워크플로우:** `*.pck` 파일 및 내장 PCK를 식별하여 GDRE tools / gdsdecomp 연계 안내 제공.
 - 🪟 **Win32 전면 창 전환(ForceForeground) 및 클립보드 내성 극대화:** Alt 더미 키 이벤트 전송으로 Windows Foreground Lock Timeout 권한을 획득하고, 최소화(`IsIconic`) 상태 창을 복원하며, 클립보드 잠금 경합 시 최대 3회 지수 백오프 재시도 적용.
 - ⚡ **Cursor 및 VS Code 에이전트 원클릭 연동 지원:** `AgentApps`에 Cursor 및 VS Code를 추가하여 프롬프트 원클릭 복사/전송 지원.
-- 🧪 **내성 및 신규 엔진 회귀 테스트 확장:** Unreal Engine, Steam/EAC, Artifact Inventory, PromptBuilder 지침을 검증하는 96개 테스트 전원 통과 (0 fail).
+- 🛡️ **안정성·성능 감사 (`v0.1.0`~`v0.1.4`):** 어셈블리 버전 자동 동기화, `Dispatcher.UIThread`·비동기 예외 방어, 프로세스 핸들 누수 제거, 1-pass 마커 판별·`ArrayPool` 기반 할당 최적화, Avalonia `TryGetLocalPath()` 및 `PromptBuilder` 도구 맵 방어 적용.
+- 🧪 **내성 및 신규 엔진 회귀 테스트 확장:** Unreal Engine, Steam/EAC, Artifact Inventory, PromptBuilder 방어력, 다수 엔트리 APK 판별을 검증하는 100개 테스트 전원 통과 (0 fail).
 
 ### v1.5.0 (2026-11)
 - 🖱️ **파일 & 작업 폴더 드래그 앤 드롭 (Drag & Drop):** 탐색기에서 실행 파일, DLL, APK, ASAR 또는 작업 폴더를 앱 창으로 끌어다 놓으면 즉시 분석/바인딩.
