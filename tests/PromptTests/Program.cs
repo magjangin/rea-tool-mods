@@ -705,6 +705,11 @@ Skip("C.VM", "작업 폴더 선택 시 이전 대상 복원", "폴더 선택 대
                     generatedPrompt.Contains("PlayerController.dll");
     Check("D.내성", "PromptBuilder 언리얼 엔진 지침 및 산출물 인벤토리 프롬프트 주입", promptOk,
         $"언리얼/산출물 키워드 포함 확인 (길이: {generatedPrompt.Length}자)");
+
+    // 8. MainViewModel 버전 표기 어셈블리 동기화 검증
+    Check("D.내성", "MainViewModel AppVersion/Title 어셈블리 버전 동기화",
+        vm.AppVersion == "v1.6.0" && vm.Title.Contains("v1.6.0"),
+        $"AppVersion={vm.AppVersion}, Title={vm.Title}");
 }
 
 // ───────── 결과 ─────────

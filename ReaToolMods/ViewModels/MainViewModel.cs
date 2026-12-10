@@ -4,11 +4,13 @@ using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Platform.Storage;
+using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using ReaToolMods.Models;
@@ -39,10 +41,10 @@ public partial class MainViewModel : ViewModelBase
             : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "source", "repos");
 
     [ObservableProperty]
-    public partial string Title { get; set; } = "REA Tool Mods v1.5.0";
+    public partial string Title { get; set; } = $"REA Tool Mods {ResolveAppVersion()}";
 
     [ObservableProperty]
-    public partial string AppVersion { get; set; } = "v1.5.0";
+    public partial string AppVersion { get; set; } = ResolveAppVersion();
 
     [ObservableProperty]
     public partial string ReaRepoUrl { get; set; } = "https://github.com/magjangin/rea-hwa";
@@ -218,7 +220,19 @@ public partial class MainViewModel : ViewModelBase
         var path = CleanPath(value);
         if (File.Exists(path) || (path.EndsWith(".app", StringComparison.OrdinalIgnoreCase) && Directory.Exists(path)))
         {
-            _ = LoadTargetAsync(path);
+            _ = LoadTargetSafeAsync(path);
+        }
+    }
+
+    private async Task LoadTargetSafeAsync(string path)
+    {
+        try
+        {
+            await LoadTargetAsync(path);
+        }
+        catch (Exception ex)
+        {
+            await RunOnUiAsync(() => StatusMessage = $"❌ 대상 판별 오류: {ex.Message}");
         }
     }
 
@@ -445,19 +459,22 @@ public partial class MainViewModel : ViewModelBase
         try
         {
             var results = await EnvironmentChecker.RunAsync(_detection);
-            EnvironmentChecks.Clear();
-            foreach (var r in results) EnvironmentChecks.Add(r);
+            await RunOnUiAsync(() =>
+            {
+                EnvironmentChecks.Clear();
+                foreach (var r in results) EnvironmentChecks.Add(r);
 
-            UpdateEnvironmentSummary();
-            RegeneratePrompt(onlyIfUnmodified: true); // 새로 설치된 도구 경로 반영
+                UpdateEnvironmentSummary();
+                RegeneratePrompt(onlyIfUnmodified: true); // 새로 설치된 도구 경로 반영
+            });
         }
         catch (Exception ex)
         {
-            EnvironmentSummary = $"환경 점검 중 오류: {ex.Message}";
+            await RunOnUiAsync(() => EnvironmentSummary = $"환경 점검 중 오류: {ex.Message}");
         }
         finally
         {
-            IsCheckingEnvironment = false;
+            await RunOnUiAsync(() => IsCheckingEnvironment = false);
         }
     }
 
@@ -577,6 +594,31 @@ public partial class MainViewModel : ViewModelBase
     }
 
     // ───────────────────────── 헬퍼 ─────────────────────────
+
+    private static string ResolveAppVersion()
+    {
+        var raw = typeof(MainViewModel).Assembly
+            .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
+        if (!string.IsNullOrWhiteSpace(raw))
+        {
+            var plus = raw.IndexOf('+');
+            var clean = plus > 0 ? raw[..plus] : raw;
+            return clean.StartsWith('v') ? clean : "v" + clean;
+        }
+
+        var v = typeof(MainViewModel).Assembly.GetName().Version;
+        return v != null ? $"v{v.Major}.{v.Minor}.{v.Build}" : "v1.6.0";
+    }
+
+    private static Task RunOnUiAsync(Action action)
+    {
+        if (Application.Current == null || Dispatcher.UIThread.CheckAccess())
+        {
+            action();
+            return Task.CompletedTask;
+        }
+        return Dispatcher.UIThread.InvokeAsync(action).GetTask();
+    }
 
     private static Window? MainWindow =>
         Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop
