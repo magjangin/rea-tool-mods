@@ -13,6 +13,8 @@ Toolchain: [.nvmrc](.nvmrc), `package.json#packageManager` (Cursor Cloud install
 
 ## Key Commands
 
+- `dotnet build -c Release` / `dotnet test -c Release` — `ReaToolMods` (.NET 10 / Avalonia 12.2.1) 솔루션 Release 빌드
+- `dotnet run --project tests/PromptTests -c Release` (또는 `bat\run_prompt_tests.bat`) — 8종 타겟 · 도구 실행 · ViewModel · 내성 회귀 테스트 (100 pass)
 - `npm ci` / `npm run build:cached` — install locked deps / build runtime & skill
 - `npm run test:local -- PATH...` / `npm run test:focused -- PATH...` — source / focused tests
 - `npm run check:fast` / `npm run docs:check` (`npm run check:pr` optional) — lint, typecheck, docs check
