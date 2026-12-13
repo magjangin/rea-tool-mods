@@ -7,7 +7,7 @@ namespace ReaToolMods.Models;
 /// </summary>
 public sealed class DetectionResult
 {
-    public required string FilePath { get; init; }
+    public required string FilePath { get; set; }
     public TargetKind Kind { get; set; } = TargetKind.Exe;
 
     /// <summary>판별 근거 (예: "GameAssembly.dll 발견")</summary>
@@ -36,10 +36,19 @@ public sealed class DetectionResult
     /// <summary>Steam API 연동 여부</summary>
     public bool HasSteamApi { get; set; }
 
-    /// <summary>Steam AppID (steam_appid.txt 등에서 파싱)</summary>
+    /// <summary>감지된 steam_api(64).dll 경로</summary>
+    public string? SteamApiPath { get; set; }
+
+    /// <summary>Steam AppID (steam_appid.txt 또는 appmanifest_*.acf에서 파싱)</summary>
     public string? SteamAppId { get; set; }
 
-    /// <summary>감지된 안티치트 솔루션 (EAC, BattlEye 등)</summary>
+    /// <summary>Goldberg Steam Emulator 설정(steam_settings 또는 ColdClientLoader.ini) 감지 여부</summary>
+    public bool HasGoldberg { get; set; }
+
+    /// <summary>Epic Online Services 런타임(EOSSDK) 감지 여부</summary>
+    public bool HasEos { get; set; }
+
+    /// <summary>감지된 보호/런처 모듈 (EAC, BattlEye 등)</summary>
     public string? AntiCheat { get; set; }
 
     public string? AsarPath { get; set; }
