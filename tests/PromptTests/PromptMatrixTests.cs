@@ -176,10 +176,11 @@ internal static class PromptMatrixTests
                  stepsPart.Contains($"{w}\\archive\\responses\\") && stepsPart.Contains("로컬 리플레이(목) 서버") &&
                  stepsPart.Contains("로컬 우선 폴백") && stepsPart.Contains("단절 환경(오프라인) 안정성 실행 검증"),
                  "아카이빙 · 보존 · 오프라인 모드 공통 지침 누락");
-            Need(stepsPart.Contains("인증·라이선스 무변경") &&
+            Need(stepsPart.Contains("이미 구매한 DLC·콜라보 보존: 판매가 끝나도 내가 산 콘텐츠를 계속 쓸 수 있게 하는 일") &&
+                 stepsPart.Contains("인증·라이선스 무변경") &&
                  stepsPart.Contains("단순 `return true` 금지") &&
                  stepsPart.Contains("시그니처, 고유 문자열 리터럴"),
-                 "인증 무변경 선언 · 무한대기 방어 · 시그니처 앵커 누락");
+                 "구매 콘텐츠 보존 · 인증 무변경 선언 · 무한대기 방어 · 시그니처 앵커 누락");
             if (profile.Kind is TargetKind.UnityIl2Cpp or TargetKind.UnityMono)
                 Need(stepsPart.Contains("UnityWebRequest") && stepsPart.Contains("Addressables") &&
                      stepsPart.Contains("IEnumerator"),
