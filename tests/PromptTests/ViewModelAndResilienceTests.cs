@@ -47,13 +47,13 @@ internal static class ViewModelAndResilienceTests
         vm.RegeneratePromptManually();
         ctx.Check("C.VM", "🔄 다시 생성은 덮어씀", vm.PromptText.StartsWith("# [EXE]"), "");
 
-        ctx.Check("C.VM", "기본값: 아카이빙·오프라인 보존 모드 ON", vm.IncludePreservationMode && vm.PromptText.Contains("## 아카이빙 · 보존 · 오프라인 모드 구현"), "");
-        vm.IncludePreservationMode = false;
-        ctx.Check("C.VM", "보존 모드 토글 OFF → 일반 프롬프트 복귀",
-            !vm.PromptText.Contains("+ 아카이빙·오프라인 보존 모드 요청") && !vm.PromptText.Contains("## 아카이빙 · 보존 · 오프라인 모드 구현"), "");
+        ctx.Check("C.VM", "기본값: 로컬 아카이빙·오프라인 폴백 모드 OFF", !vm.IncludePreservationMode && !vm.PromptText.Contains("## 아카이빙 · 보존 · 오프라인 모드 구현"), "");
         vm.IncludePreservationMode = true;
         ctx.Check("C.VM", "보존 모드 토글 ON → 필수 목표·섹션 즉시 반영",
             vm.PromptText.Contains("+ 아카이빙·오프라인 보존 모드 요청") && vm.PromptText.Contains("## 아카이빙 · 보존 · 오프라인 모드 구현"), "");
+        vm.IncludePreservationMode = false;
+        ctx.Check("C.VM", "보존 모드 토글 OFF → 일반 프롬프트 복귀",
+            !vm.PromptText.Contains("+ 아카이빙·오프라인 보존 모드 요청") && !vm.PromptText.Contains("## 아카이빙 · 보존 · 오프라인 모드 구현"), "");
 
         if (ctx.Alias != null)
         {
@@ -210,7 +210,7 @@ internal static class ViewModelAndResilienceTests
 
         // 8. MainViewModel 버전 표기 어셈블리 동기화 검증
         ctx.Check("D.내성", "MainViewModel AppVersion/Title 어셈블리 버전 동기화",
-            vm.AppVersion == "v1.9.0" && vm.Title.Contains("v1.9.0"),
+            vm.AppVersion == "v1.10.0" && vm.Title.Contains("v1.10.0"),
             $"AppVersion={vm.AppVersion}, Title={vm.Title}");
 
         // 9. Win32 창 검색 빈/미존재 키워드 안전성 및 EnvironmentChecker 예외 방어
@@ -282,7 +282,10 @@ internal static class ViewModelAndResilienceTests
                           steamGameDetect.HasGoldberg &&
                           steamGameDetect.HasEos &&
                           steamPrompt.Contains("appmanifest_774171.acf") &&
-                          steamPrompt.Contains("EOSSDK") &&
+                          steamPrompt.Contains("인증·라이선스 무변경") &&
+                          !steamPrompt.Contains("Goldberg") &&
+                          !steamPrompt.Contains("SteamAPI") &&
+                          !steamPrompt.Contains("BIsDlcInstalled") &&
                           !steamPrompt.Contains("안티치트") && !steamPrompt.Contains("DRM");
         ctx.Check("D.내성", "Unity 하위 Plugins Steam/Goldberg/EOS 및 .acf AppID 자동 추출 + 폴더 판별", steamSubOk,
             $"AppID={steamGameDetect.SteamAppId}, Goldberg={steamGameDetect.HasGoldberg}, EOS={steamGameDetect.HasEos}");

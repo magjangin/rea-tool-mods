@@ -62,9 +62,9 @@ public partial class MainViewModel : ViewModelBase
     [ObservableProperty]
     public partial string SelectedTargetCategory { get; set; } = "EXE";
 
-    /// <summary>아카이빙 · 영구 보존 · 오프라인 모드 구현을 프롬프트의 필수 목표로 포함할지 여부</summary>
+    /// <summary>로컬 아카이빙 · 오프라인 캐시 폴백 지침을 프롬프트에 포함할지 여부 (기본값 OFF)</summary>
     [ObservableProperty]
-    public partial bool IncludePreservationMode { get; set; } = true;
+    public partial bool IncludePreservationMode { get; set; } = false;
 
     [ObservableProperty]
     public partial string PromptText { get; set; } = "";

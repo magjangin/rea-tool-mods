@@ -229,8 +229,8 @@
                             </StackPanel>
                             <CheckBox Grid.Column="1"
                                       IsChecked="{Binding IncludePreservationMode}"
-                                      Content="📦 아카이빙·오프라인 보존 모드"
-                                      ToolTip.Tip="개인 소유 어벤던웨어 영구 오프라인 보존 지침을 기본 포함합니다 (일반 분석만 할 때는 해제)"
+                                      Content="📦 로컬 아카이빙·오프라인 폴백 모드"
+                                      ToolTip.Tip="체크하면 원본 해시·에셋/세이브 아카이빙 및 네트워크 장애 시 로컬 캐시 폴백·무한 대기 방어 지침을 포함합니다 (플랫폼 인증·라이선스·DLC 소유권 검증은 변경하지 않음)"
                                       VerticalAlignment="Center"
                                       FontWeight="SemiBold"
                                       FontSize="12.5"
