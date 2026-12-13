@@ -498,8 +498,9 @@ public static partial class TargetDetector
         try
         {
             if (!Directory.Exists(dir)) return 0;
+            var opts = new EnumerationOptions { RecurseSubdirectories = true, MaxRecursionDepth = 4, IgnoreInaccessible = true };
             var count = 0;
-            foreach (var _ in Directory.EnumerateFiles(dir, "*.dll", SearchOption.AllDirectories)) count++;
+            foreach (var _ in Directory.EnumerateFiles(dir, "*.dll", opts)) count++;
             return count;
         }
         catch

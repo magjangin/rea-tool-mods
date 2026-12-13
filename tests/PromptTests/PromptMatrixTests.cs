@@ -96,7 +96,10 @@ internal static class PromptMatrixTests
                 Need(p.Contains("src_v2"), "덮어쓰기 금지 지시");
                 Need(!p.Contains("대상 파일이 바뀌었습니다") && !p.Contains("분석용으로 만들어졌습니다"), "변경 경고 오탐");
                 break;
-            case "changed": Need(p.Contains("대상 파일이 바뀌었습니다"), "대상 변경 경고"); break;
+            case "changed":
+                Need(p.Contains("대상 파일이 바뀌었습니다"), "대상 변경 경고");
+                Need(p.Contains("update_diff.md") && p.Contains("il2cpp_dump_v2"), "업데이트 내성 복구 절차 누락");
+                break;
             case "differs": Need(p.Contains("분석용으로 만들어졌습니다"), "다른 대상 경고"); break;
         }
 

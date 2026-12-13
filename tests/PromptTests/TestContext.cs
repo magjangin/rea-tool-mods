@@ -143,6 +143,16 @@ internal sealed class TestContext
         return path;
     }
 
+    public static byte[] ZipBytes(params (string Name, byte[] Data)[] entries)
+    {
+        using var ms = new MemoryStream();
+        using (var z = new ZipArchive(ms, ZipArchiveMode.Create, leaveOpen: true))
+        {
+            foreach (var (n, d) in entries) { using var s = z.CreateEntry(n).Open(); s.Write(d); }
+        }
+        return ms.ToArray();
+    }
+
     // AArch64 ELF: 0x1000 Fake$$Run = adrp/ldr(Fake_TypeInfo @0x5010) · adrp/add("hello" @0x5018) · bl Fake$$Helper(0x1040) · ret
     public static byte[] ArmElf()
     {

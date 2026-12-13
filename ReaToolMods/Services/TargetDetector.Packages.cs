@@ -95,13 +95,15 @@ public static partial class TargetDetector
     {
         var names = new List<string>();
         var ext = Path.GetExtension(path).ToLowerInvariant();
-        using var zip = ZipFile.OpenRead(path);
+        using var fs = SafeOpenRead(path);
+        using var zip = new ZipArchive(fs, ZipArchiveMode.Read);
         CollectZipEntries(zip, "", names, r, expandNestedApks: ext is ".xapk" or ".apks");
         return names;
     }
 
     private static void CollectZipEntries(ZipArchive zip, string prefix, List<string> names, DetectionResult r, bool expandNestedApks)
     {
+        const long maxInMemoryApkBytes = 32L * 1024 * 1024;
         foreach (var entry in zip.Entries)
         {
             var name = entry.FullName.Replace('\\', '/').ToLowerInvariant();
@@ -121,23 +123,55 @@ public static partial class TargetDetector
             else if (expandNestedApks && name.EndsWith(".apk"))
             {
                 r.IsSplitPackage = true;
-                var temp = Path.Combine(Path.GetTempPath(), $"reatool-{Guid.NewGuid():N}.apk");
+                if (!ShouldInspectNestedApk(name)) continue;
+
                 try
                 {
-                    entry.ExtractToFile(temp);
-                    using var inner = ZipFile.OpenRead(temp);
-                    CollectZipEntries(inner, name + "!/", names, r, expandNestedApks: false);
+                    if (entry.Length is > 0 and <= maxInMemoryApkBytes)
+                    {
+                        using var es = entry.Open();
+                        using var ms = new MemoryStream((int)entry.Length);
+                        es.CopyTo(ms);
+                        ms.Position = 0;
+                        using var inner = new ZipArchive(ms, ZipArchiveMode.Read);
+                        CollectZipEntries(inner, name + "!/", names, r, expandNestedApks: false);
+                        continue;
+                    }
+
+                    var temp = Path.Combine(Path.GetTempPath(), $"reatool-{Guid.NewGuid():N}.apk");
+                    try
+                    {
+                        entry.ExtractToFile(temp);
+                        using var innerFs = SafeOpenRead(temp);
+                        using var inner = new ZipArchive(innerFs, ZipArchiveMode.Read);
+                        CollectZipEntries(inner, name + "!/", names, r, expandNestedApks: false);
+                    }
+                    finally
+                    {
+                        try { File.Delete(temp); } catch { }
+                    }
                 }
                 catch (InvalidDataException)
                 {
                     r.Warnings.Add($"내부 APK를 열 수 없습니다: {entry.FullName}");
                 }
-                finally
-                {
-                    try { File.Delete(temp); } catch { }
-                }
             }
         }
+    }
+
+    /// <summary>리소스·언어·해상도 분할 APK는 임시 추출을 건너뛰어 대용량 XAPK 판별 병목을 방지합니다.</summary>
+    private static bool ShouldInspectNestedApk(string normalizedLowerName)
+    {
+        var file = Path.GetFileName(normalizedLowerName);
+        if (file.Contains("assetpack", StringComparison.Ordinal) || file.Contains("asset_pack", StringComparison.Ordinal))
+            return false;
+        if (file.StartsWith("config.", StringComparison.Ordinal) &&
+            !file.Contains("arm", StringComparison.Ordinal) &&
+            !file.Contains("x86", StringComparison.Ordinal))
+        {
+            return false;
+        }
+        return true;
     }
 
     /// <summary>

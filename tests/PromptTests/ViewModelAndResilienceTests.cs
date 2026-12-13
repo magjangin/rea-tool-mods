@@ -210,7 +210,7 @@ internal static class ViewModelAndResilienceTests
 
         // 8. MainViewModel 버전 표기 어셈블리 동기화 검증
         ctx.Check("D.내성", "MainViewModel AppVersion/Title 어셈블리 버전 동기화",
-            vm.AppVersion == "v1.7.0" && vm.Title.Contains("v1.7.0"),
+            vm.AppVersion == "v1.8.0" && vm.Title.Contains("v1.8.0"),
             $"AppVersion={vm.AppVersion}, Title={vm.Title}");
 
         // 9. Win32 창 검색 빈/미존재 키워드 안전성 및 EnvironmentChecker 예외 방어
@@ -310,5 +310,61 @@ internal static class ViewModelAndResilienceTests
             gmDetect.Engine == "GameMaker" && gmPrompt.Contains("UndertaleModTool") &&
             rmDetect.Engine == "RPGMaker" && rmPrompt.Contains("plugins.js"),
             $"GM={gmDetect.Engine}, RM={rmDetect.Engine}");
+
+        // 14. 동일 크기·동일 수정시각 핫픽스 SHA-256 변경 감지 및 update_diff.md 복구 지침 검증
+        var hotfixDir = Path.Combine(ctx.Work, "HotfixShaWork");
+        var hotfixBin = Path.Combine(ctx.Fx, "HotfixTarget.dll");
+        File.WriteAllBytes(hotfixBin, [1, 2, 3, 4, 5, 6, 7, 8]);
+        var fixedTime = new DateTime(2026, 12, 1, 0, 0, 0, DateTimeKind.Utc);
+        File.SetLastWriteTimeUtc(hotfixBin, fixedTime);
+        Directory.CreateDirectory(hotfixDir);
+        File.WriteAllText(Path.Combine(hotfixDir, "PROGRESS.md"), "- [완료] 1. 분석\n");
+        WorkspaceInspector.SaveMetadata(hotfixDir, hotfixBin, TargetKind.Dll, null, preservationMode: true);
+        File.WriteAllBytes(hotfixBin, [1, 2, 3, 4, 9, 9, 9, 9]); // 크기 8바이트 동일
+        File.SetLastWriteTimeUtc(hotfixBin, fixedTime);             // 타임스탬프 동일
+        var hotfixWs = WorkspaceInspector.Inspect(hotfixDir, hotfixBin);
+        var hotfixPrompt = PromptBuilder.Build(new PromptContext(
+            TargetCatalog.Get(TargetKind.Dll), hotfixBin, hotfixDir, null, hotfixWs, ctx.Tools, PreservationMode: true));
+        ctx.Check("D.내성", "동일 크기·시각 핫픽스 SHA-256 변경 감지 및 update_diff.md 복구 지침",
+            hotfixWs.TargetChanged && hotfixPrompt.Contains("update_diff.md") && hotfixPrompt.Contains("il2cpp_dump_v2"),
+            $"TargetChanged={hotfixWs.TargetChanged}");
+
+        // 15. 쓰기 잠금 상태의 XAPK(리소스 분할팩 + 인메모리 ARM64 split APK) 무충돌 고속 판별
+        var baseApkBytes = File.ReadAllBytes(ctx.PlainApk);
+        var armSplitBytes = TestContext.ZipBytes(
+            ("lib/arm64-v8a/libil2cpp.so", TestContext.ArmElf()),
+            ("assets/bin/Data/Managed/Metadata/global-metadata.dat", TestContext.Meta(31)));
+        var assetPackBytes = TestContext.ZipBytes(("assets/big.pak", new byte[1024]));
+        var lockedXapk = TestContext.Zip(Path.Combine(ctx.Fx, "locked_game.xapk"),
+            ("base.apk", baseApkBytes),
+            ("config.arm64_v8a.apk", armSplitBytes),
+            ("unitydataassetpack.apk", assetPackBytes));
+        using (var xapkLock = new FileStream(lockedXapk, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite | FileShare.Delete))
+        {
+            var xapkDetect = TargetDetector.Detect(lockedXapk);
+            ctx.Check("D.내성", "쓰기 잠금 상태 XAPK(분할팩 스킵 + 인메모리 검사) 판별",
+                xapkDetect.Kind == TargetKind.UnityApk && xapkDetect.IsSplitPackage && xapkDetect.MetadataVersion == 31,
+                $"Kind={xapkDetect.Kind}, Split={xapkDetect.IsSplitPackage}, Meta={xapkDetect.MetadataVersion}");
+        }
+
+        // 16. 보존 산출물 인벤토리(responses 스냅샷, archive_manifest.md, offline_map.md, steam_settings) 스캔
+        var presWork = Path.Combine(ctx.Work, "PreservationArtifactWork");
+        Directory.CreateDirectory(Path.Combine(presWork, "archive", "responses"));
+        Directory.CreateDirectory(Path.Combine(presWork, "archive", "steam_settings"));
+        Directory.CreateDirectory(Path.Combine(presWork, "docs"));
+        File.WriteAllText(Path.Combine(presWork, "archive", "responses", "catalog.json"), "{}");
+        File.WriteAllText(Path.Combine(presWork, "archive", "responses", "profile.json"), "{}");
+        File.WriteAllText(Path.Combine(presWork, "docs", "archive_manifest.md"), "# Manifest");
+        File.WriteAllText(Path.Combine(presWork, "docs", "offline_map.md"), "# Offline Map");
+        var presArtifacts = WorkspaceInspector.ScanArtifacts(presWork);
+        var presWsPrompt = PromptBuilder.Build(new PromptContext(
+            TargetCatalog.Get(TargetKind.Exe), ctx.NativeExe, presWork, null,
+            new WorkspaceState(true, ["archive\\", "docs\\"], 2, null, null, null, false, false, presArtifacts),
+            ctx.Tools, PreservationMode: true));
+        ctx.Check("D.내성", "보존 산출물 인벤토리(응답 스냅샷·매니페스트·오프라인맵) 사전 인덱싱",
+            presArtifacts.ResponseSnapshotCount == 2 && presArtifacts.HasArchiveManifest &&
+            presArtifacts.HasOfflineMap && presArtifacts.HasSteamSettingsBackup &&
+            presWsPrompt.Contains("응답 스냅샷 2개") && presWsPrompt.Contains("steam_settings 백업"),
+            $"Snapshots={presArtifacts.ResponseSnapshotCount}");
     }
 }
