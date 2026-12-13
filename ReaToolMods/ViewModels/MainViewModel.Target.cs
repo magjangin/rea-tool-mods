@@ -69,10 +69,12 @@ public partial class MainViewModel
             SetWorkDir(folder);
             _workDirPinned = true;
 
-            // 이전에 이 도구로 만든 작업 폴더면 대상 파일과 타겟 종류를 복원
+            // 이전에 이 도구로 만든 작업 폴더면 대상 파일·타겟 종류·보존 모드를 복원
             var meta = WorkspaceInspector.LoadMetadata(folder);
             if (meta != null && File.Exists(meta.TargetPath) && !SamePath(meta.TargetPath, CleanPath(TargetFilePath)))
             {
+                if (meta.PreservationMode is { } savedPreservation)
+                    IncludePreservationMode = savedPreservation;
                 SetTarget(meta.TargetPath);
                 await LoadTargetAsync(meta.TargetPath, keepWorkDir: true, preferredKind: meta.Kind);
                 StatusMessage = $"♻️ 이전 작업 정보를 복원했습니다: {Path.GetFileName(meta.TargetPath)} [{TargetCatalog.Get(meta.Kind).ShortName}]";
@@ -172,7 +174,7 @@ public partial class MainViewModel
         SelectTarget(TargetCatalog.Get(preferredKind ?? detection.Kind));
         ReplaceGameChecks(detection);
 
-        var ws = WorkspaceInspector.Inspect(WorkDirPath, path);
+        var ws = _lastWorkspaceState ?? WorkspaceInspector.Inspect(WorkDirPath, path);
         StatusMessage = ws.HasContent
             ? $"♻️ [{kindName}] 판별 완료 — 기존 작업 폴더를 찾았습니다. 이어서 진행하는 프롬프트를 만들었습니다: {WorkDirPath}"
             : $"[{kindName}] 판별 완료 — 작업 폴더: {WorkDirPath}";
@@ -209,6 +211,7 @@ public partial class MainViewModel
     {
         var target = CleanPath(TargetFilePath);
         var ws = WorkspaceInspector.Inspect(WorkDirPath, target);
+        _lastWorkspaceState = ws;
         WorkspaceSummary = DescribeWorkspace(ws);
 
         if (onlyIfUnmodified && PromptText != _lastGeneratedPrompt) return;
@@ -312,11 +315,11 @@ public partial class MainViewModel
                         continue;
                     }
 
-                    // v1.3 이전 버전이 남긴 프롬프트 파일
+                    // v1.3 이전 버전이 남긴 프롬프트 파일 (앞 8KB만 읽어 대용량 파일 전체 로딩 방지)
                     foreach (var legacy in LegacyPromptFiles)
                     {
                         var file = Path.Combine(dir, legacy);
-                        if (File.Exists(file) && File.ReadAllText(file).Contains(target, StringComparison.OrdinalIgnoreCase))
+                        if (File.Exists(file) && ReadHeadContains(file, target))
                             return dir;
                     }
                 }
@@ -337,5 +340,21 @@ public partial class MainViewModel
         if (ws.TargetDiffers) summary += " ⚠️ 다른 대상 파일로 만든 폴더입니다.";
         else if (ws.TargetChanged) summary += " ⚠️ 이전 작업 이후 대상 파일이 바뀌었습니다.";
         return summary;
+    }
+
+    private static bool ReadHeadContains(string path, string needle)
+    {
+        try
+        {
+            using var fs = TargetDetector.SafeOpenRead(path);
+            using var reader = new StreamReader(fs);
+            var buf = new char[8192];
+            var read = reader.ReadBlock(buf, 0, buf.Length);
+            return read > 0 && buf.AsSpan(0, read).Contains(needle.AsSpan(), StringComparison.OrdinalIgnoreCase);
+        }
+        catch
+        {
+            return false;
+        }
     }
 }

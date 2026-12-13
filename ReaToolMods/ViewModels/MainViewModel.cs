@@ -25,6 +25,7 @@ public partial class MainViewModel : ViewModelBase
     private readonly List<TargetButtonViewModel> _targetButtons;
     private TargetProfile _profile = TargetCatalog.Get(TargetKind.Exe);
     private DetectionResult? _detection;
+    private WorkspaceState? _lastWorkspaceState;
     private int _detectVersion;
     private string _lastGeneratedPrompt = "";
 

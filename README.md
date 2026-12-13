@@ -3,7 +3,7 @@
 > **Reverse Engineer Anything (REA) & Game Modding Workflow Helper**  
 > Avalonia UI (.NET 10) 기반의 8종 타겟(EXE · DLL · APK · APP + Unity IL2CPP · Mono · APK · APP) 분석 및 AI 에이전트 연동 도우미
 
-[![Version](https://img.shields.io/badge/version-1.7.0-blue?style=flat-square)](https://github.com/magjangin/rea-tool-mods/releases)
+[![Version](https://img.shields.io/badge/version-1.8.0-blue?style=flat-square)](https://github.com/magjangin/rea-tool-mods/releases)
 [![.NET Version](https://img.shields.io/badge/.NET-10.0-512BD4?style=flat-square&logo=dotnet&logoColor=white)](https://dotnet.microsoft.com/)
 [![Avalonia UI](https://img.shields.io/badge/Avalonia-12.2.1-9A4993?style=flat-square&logo=avalonia&logoColor=white)](https://avaloniaui.net/)
 [![REA Compatibility](https://img.shields.io/badge/REA-Compatible-1F6FEB?style=flat-square)](https://github.com/morluto/rea)
@@ -200,6 +200,11 @@ rea-tool-mods/
 ---
 
 ## 📝 릴리즈 노트 (Release Notes)
+
+### v1.8.0 (2026-12)
+- 🛡️ **업데이트 내성 자동 복구 워크플로 (`TargetSha256` + `update_diff.md`):** `.reatool/workspace.json`에 256MB 이하 바이너리의 SHA-256 해시·엔진 버전·보존 모드 상태를 함께 저장해 크기와 타임스탬프가 같은 핫픽스 패치까지 정밀 감지하고, 변경 시 기존 산출물을 보존한 채 `il2cpp_dump_v2\`·`src_v2\` 비교 및 시그니처 앵커 재매핑(`docs\update_diff.md`) 절차를 프롬프트에 자동 주입.
+- 📦 **보존 산출물 인벤토리(Artifact Inventory) 확장:** `archive\responses\` 스냅샷 개수, `docs\archive_manifest.md`, `docs\offline_map.md`, `steam_settings` 백업 여부를 사전 인덱싱해 에이전트의 중복 탐색 차단.
+- ⚡ **XAPK·레지스트리·파일 열거 병목 해결:** `SafeOpenRead` 기반 `ZipArchive` 판별, 리소스/언어 분할 APK(`unitydataassetpack`·비-ABI `config.*.apk`) 건너뛰기 및 32MB 이하 내부 APK 인메모리 검사, `ToolLocator.FindNoxBinDir()` 레지스트리 결과 캐싱, `WorkspaceInspector.Inspect` 중복 호출 제거 및 8KB 헤더 검사 적용.
 
 ### v1.7.0 (2026-12)
 - 📦 **어벤던웨어 영구 오프라인 보존 모드 기본 활성화 (Default ON):** 앱 시작 시 `아카이빙·오프라인 보존 모드`가 기본 체크 상태로 동작하며, 프롬프트 상단에 **개인 소유 보존 목적·외부 무배포 서약**과 `WaitUntil`/코루틴 무한 대기 방어·시그니처 앵커 내성·5대 단절 환경 무결성 검증 지침을 자동 조립(`PromptBuilder.Preservation.cs` 분리).
