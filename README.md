@@ -3,7 +3,7 @@
 > **Reverse Engineer Anything (REA) & Game Modding Workflow Helper**  
 > Avalonia UI (.NET 10) 기반의 8종 타겟(EXE · DLL · APK · APP + Unity IL2CPP · Mono · APK · APP) 분석 및 AI 에이전트 연동 도우미
 
-[![Version](https://img.shields.io/badge/version-1.6.0-blue?style=flat-square)](https://github.com/magjangin/rea-tool-mods/releases)
+[![Version](https://img.shields.io/badge/version-1.7.0-blue?style=flat-square)](https://github.com/magjangin/rea-tool-mods/releases)
 [![.NET Version](https://img.shields.io/badge/.NET-10.0-512BD4?style=flat-square&logo=dotnet&logoColor=white)](https://dotnet.microsoft.com/)
 [![Avalonia UI](https://img.shields.io/badge/Avalonia-12.2.1-9A4993?style=flat-square&logo=avalonia&logoColor=white)](https://avaloniaui.net/)
 [![REA Compatibility](https://img.shields.io/badge/REA-Compatible-1F6FEB?style=flat-square)](https://github.com/morluto/rea)
@@ -200,6 +200,11 @@ rea-tool-mods/
 ---
 
 ## 📝 릴리즈 노트 (Release Notes)
+
+### v1.7.0 (2026-12)
+- 📦 **어벤던웨어 영구 오프라인 보존 모드 기본 활성화 (Default ON):** 앱 시작 시 `아카이빙·오프라인 보존 모드`가 기본 체크 상태로 동작하며, 프롬프트 상단에 **개인 소유 보존 목적·외부 무배포 서약**과 `WaitUntil`/코루틴 무한 대기 방어·시그니처 앵커 내성·5대 단절 환경 무결성 검증 지침을 자동 조립(`PromptBuilder.Preservation.cs` 분리).
+- 🔍 **하위 폴더 Steam/Goldberg/EOS 및 `.acf` AppID 자동 추출:** Unity `*_Data\Plugins\x86_64\steam_api64.dll` 등 하위 폴더 탐색, `steam_settings`·`ColdClientLoader.ini`·`EOSSDK` 감지, `steamapps\appmanifest_*.acf` 자동 파싱으로 Steam AppID와 버전 고정 경로를 프롬프트에 직접 반영.
+- 🎮 **멀티 엔진 판별 확장 (GameMaker · RPG Maker · NW.js) 및 게임 폴더 드롭 보호:** `data.win`/`game.unx`, `www\data\System.json`·`Game.rgss*`, `nw.dll`+`package.nw` 엔진을 자동 식별하고, 게임 설치 폴더를 드롭했을 때 작업 폴더로 오인하지 않고 게임 실행 파일을 찾아 바인딩.
 
 ### v1.6.0 (2026-11)
 - 🎮 **Unreal Engine 4 & 5 (UE4/UE5) 프로젝트 및 UE4SS 모드 로더 자동 감지:** `<Game>-Win64-Shipping.exe`, `Engine/Binaries/Win64`, `Content\Paks` 또는 IoStore ZenLoader(`.utoc`/`.ucas`)를 감지하고, `ue4ss.dll`, `dwmapi.dll` 프록시 및 `UE4SS-settings.ini` 설정을 식별하여 언리얼 전용 모딩 가이드 및 `pe_slice` 연계 프롬프트를 자동 생성.

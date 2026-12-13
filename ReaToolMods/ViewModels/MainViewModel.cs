@@ -63,7 +63,7 @@ public partial class MainViewModel : ViewModelBase
 
     /// <summary>아카이빙 · 영구 보존 · 오프라인 모드 구현을 프롬프트의 필수 목표로 포함할지 여부</summary>
     [ObservableProperty]
-    public partial bool IncludePreservationMode { get; set; }
+    public partial bool IncludePreservationMode { get; set; } = true;
 
     [ObservableProperty]
     public partial string PromptText { get; set; } = "";
