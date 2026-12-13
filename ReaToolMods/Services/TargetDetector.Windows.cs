@@ -34,6 +34,14 @@ public static partial class TargetDetector
             return;
         }
 
+        if (InspectGameMakerWindows(dir, r) ||
+            InspectRpgMakerWindows(dir, r) ||
+            InspectNwJsWindows(dir, r))
+        {
+            InspectSteamAndProtections(dir, r);
+            return;
+        }
+
         var asar = Path.Combine(dir, "resources", "app.asar");
         if (File.Exists(asar))
         {
@@ -174,10 +182,10 @@ public static partial class TargetDetector
             return;
         }
 
-        var exe = Directory.EnumerateFiles(path, "*.exe")
-            .FirstOrDefault(e => Directory.Exists(Path.Combine(path, Path.GetFileNameWithoutExtension(e) + "_Data")));
+        var exe = TryFindGameExecutableInDirectory(path);
         if (exe != null)
         {
+            r.FilePath = exe;
             r.Evidence.Add($"폴더 안의 게임 실행 파일: {Path.GetFileName(exe)}");
             DetectExe(exe, r);
             return;

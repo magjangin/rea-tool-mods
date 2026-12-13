@@ -230,7 +230,7 @@
                             <CheckBox Grid.Column="1"
                                       IsChecked="{Binding IncludePreservationMode}"
                                       Content="📦 아카이빙·오프라인 보존 모드"
-                                      ToolTip.Tip="체크하면 프롬프트에 아카이빙 · 영구 보존 · 오프라인 모드 구현을 필수 목표로 포함합니다"
+                                      ToolTip.Tip="개인 소유 어벤던웨어 영구 오프라인 보존 지침을 기본 포함합니다 (일반 분석만 할 때는 해제)"
                                       VerticalAlignment="Center"
                                       FontWeight="SemiBold"
                                       FontSize="12.5"
