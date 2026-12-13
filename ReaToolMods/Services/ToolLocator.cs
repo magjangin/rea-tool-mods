@@ -14,6 +14,8 @@ namespace ReaToolMods.Services;
 public static class ToolLocator
 {
     private static IReadOnlyDictionary<ToolId, ToolLocation>? _cache;
+    private static string? _noxBinCache;
+    private static bool _noxBinChecked;
 
     public static string? RepoRoot { get; } = FindRepoRoot();
 
@@ -23,7 +25,12 @@ public static class ToolLocator
     public static string? BatPath(string fileName) =>
         RepoRoot == null ? null : Path.Combine(RepoRoot, "bat", fileName);
 
-    public static void Invalidate() => _cache = null;
+    public static void Invalidate()
+    {
+        _cache = null;
+        _noxBinCache = null;
+        _noxBinChecked = false;
+    }
 
     public static IReadOnlyDictionary<ToolId, ToolLocation> LocateAll() => _cache ??= Locate();
 
@@ -89,6 +96,14 @@ public static class ToolLocator
     /// 녹스(NoxPlayer) 설치 경로의 bin 폴더를 레지스트리 및 기본 설치 경로에서 찾습니다.
     /// </summary>
     public static string? FindNoxBinDir()
+    {
+        if (_noxBinChecked) return _noxBinCache;
+        _noxBinCache = FindNoxBinDirUncached();
+        _noxBinChecked = true;
+        return _noxBinCache;
+    }
+
+    private static string? FindNoxBinDirUncached()
     {
         var candidates = new List<string>();
 

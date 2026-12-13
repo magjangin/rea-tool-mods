@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Security.Cryptography;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using ReaToolMods.Models;
@@ -15,7 +16,11 @@ public sealed record WorkspaceMetadata(
     long TargetSize,
     DateTime TargetLastWriteUtc,
     DateTime CreatedAt,
-    DateTime UpdatedAt);
+    DateTime UpdatedAt,
+    string? TargetSha256 = null,
+    string? EngineVersion = null,
+    int? MetadataVersion = null,
+    bool? PreservationMode = null);
 
 /// <summary>작업 폴더 내 이미 생성된 주요 산출물 정보 (불필요한 반복 덤프/디컴파일 및 ls 탐색 방지)</summary>
 public sealed record WorkspaceArtifacts(
@@ -30,7 +35,11 @@ public sealed record WorkspaceArtifacts(
     bool HasApktoolOut,
     bool HasModProject,
     IReadOnlyList<string> Docs,
-    bool HasArchive);
+    bool HasArchive,
+    int ResponseSnapshotCount = 0,
+    bool HasArchiveManifest = false,
+    bool HasOfflineMap = false,
+    bool HasSteamSettingsBackup = false);
 
 /// <summary>이미 있는 작업 폴더의 상태 (이어서 작업할 때 프롬프트에 반영)</summary>
 public sealed record WorkspaceState(
@@ -101,6 +110,12 @@ public static class WorkspaceInspector
                 {
                     var info = new FileInfo(currentTarget);
                     changed = info.Length != meta.TargetSize || info.LastWriteTimeUtc != meta.TargetLastWriteUtc;
+                    if (!changed && !string.IsNullOrEmpty(meta.TargetSha256))
+                    {
+                        var currentHash = ComputeFastSha256(currentTarget);
+                        if (currentHash != null && !string.Equals(currentHash, meta.TargetSha256, StringComparison.OrdinalIgnoreCase))
+                            changed = true;
+                    }
                 }
             }
             catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[WorkspaceInspector] 대상 파일 비교 실패: {ex.Message}"); }
@@ -168,7 +183,16 @@ public static class WorkspaceInspector
         var docsDir = Path.Combine(workDir, "docs");
         var docs = CollectFileNames(docsDir, "*.md");
 
-        var hasArchive = Directory.Exists(Path.Combine(workDir, "archive"));
+        var archiveDir = Path.Combine(workDir, "archive");
+        var hasArchive = Directory.Exists(archiveDir);
+        var responsesDir = Path.Combine(archiveDir, "responses");
+        var responseSnapshotCount = Directory.Exists(responsesDir)
+            ? CountFiles(responsesDir, "*", maxDepth: 2)
+            : 0;
+        var hasArchiveManifest = docs.Any(d => d.Equals("archive_manifest.md", StringComparison.OrdinalIgnoreCase));
+        var hasOfflineMap = docs.Any(d => d.Equals("offline_map.md", StringComparison.OrdinalIgnoreCase));
+        var hasSteamSettingsBackup = Directory.Exists(Path.Combine(archiveDir, "steam_settings")) ||
+                                     Directory.Exists(Path.Combine(workDir, "steam_settings"));
 
         return new WorkspaceArtifacts(
             hasIl2CppDump,
@@ -182,7 +206,45 @@ public static class WorkspaceInspector
             hasApktoolOut,
             hasModProject,
             docs,
-            hasArchive);
+            hasArchive,
+            responseSnapshotCount,
+            hasArchiveManifest,
+            hasOfflineMap,
+            hasSteamSettingsBackup);
+    }
+
+    private static int CountFiles(string dir, string pattern, int maxDepth)
+    {
+        try
+        {
+            if (!Directory.Exists(dir)) return 0;
+            var opts = new EnumerationOptions { RecurseSubdirectories = true, MaxRecursionDepth = maxDepth, IgnoreInaccessible = true };
+            var count = 0;
+            foreach (var _ in Directory.EnumerateFiles(dir, pattern, opts)) count++;
+            return count;
+        }
+        catch
+        {
+            return 0;
+        }
+    }
+
+    /// <summary>256MB 이하 파일의 SHA-256 해시를 잠금 충돌 없이 계산합니다.</summary>
+    public static string? ComputeFastSha256(string path)
+    {
+        const long maxHashBytes = 256L * 1024 * 1024;
+        try
+        {
+            if (!File.Exists(path)) return null;
+            var info = new FileInfo(path);
+            if (info.Length > maxHashBytes) return null;
+            using var fs = TargetDetector.SafeOpenRead(path);
+            return Convert.ToHexStringLower(SHA256.HashData(fs));
+        }
+        catch
+        {
+            return null;
+        }
     }
 
     private static IReadOnlyList<string> CollectFileNames(string dir, string pattern)
@@ -223,20 +285,30 @@ public static class WorkspaceInspector
         }
     }
 
-    public static void SaveMetadata(string workDir, string targetPath, TargetKind kind)
+    public static void SaveMetadata(
+        string workDir,
+        string targetPath,
+        TargetKind kind,
+        DetectionResult? detection = null,
+        bool? preservationMode = null)
     {
         if (string.IsNullOrWhiteSpace(targetPath)) return;
 
         var now = DateTime.Now;
         var previous = LoadMetadata(workDir);
         var info = File.Exists(targetPath) ? new FileInfo(targetPath) : null;
+        var engineVer = detection?.UnityVersion ?? detection?.UnrealVersion ?? detection?.Engine ?? previous?.EngineVersion;
         var meta = new WorkspaceMetadata(
             targetPath,
             kind,
             info?.Length ?? 0,
             info?.LastWriteTimeUtc ?? default,
             previous?.CreatedAt ?? now,
-            now);
+            now,
+            ComputeFastSha256(targetPath),
+            engineVer,
+            detection?.MetadataVersion ?? previous?.MetadataVersion,
+            preservationMode ?? previous?.PreservationMode);
 
         var dir = Directory.CreateDirectory(Path.Combine(workDir, MetaDirName));
         File.WriteAllText(Path.Combine(dir.FullName, MetaFileName), JsonSerializer.Serialize(meta, JsonOptions));

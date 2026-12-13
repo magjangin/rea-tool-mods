@@ -150,7 +150,7 @@ public partial class MainViewModel
 
         try
         {
-            StatusMessage = await AgentLauncher.SendAsync(app, PromptText, WorkDirPath, CleanPath(TargetFilePath), _profile.Kind);
+            StatusMessage = await AgentLauncher.SendAsync(app, PromptText, WorkDirPath, CleanPath(TargetFilePath), _profile.Kind, _detection, IncludePreservationMode);
             WorkspaceSummary = DescribeWorkspace(WorkspaceInspector.Inspect(WorkDirPath, CleanPath(TargetFilePath)));
         }
         catch (Exception ex)

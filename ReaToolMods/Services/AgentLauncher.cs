@@ -72,13 +72,20 @@ public static class AgentApps
 /// </summary>
 public static class AgentLauncher
 {
-    public static async Task<string> SendAsync(AgentApp app, string prompt, string workDir, string targetPath, TargetKind kind)
+    public static async Task<string> SendAsync(
+        AgentApp app,
+        string prompt,
+        string workDir,
+        string targetPath,
+        TargetKind kind,
+        DetectionResult? detection = null,
+        bool? preservationMode = null)
     {
         if (!string.IsNullOrWhiteSpace(workDir))
         {
             Directory.CreateDirectory(workDir);
             WorkspaceInspector.SavePromptSnapshot(workDir, app.Tag, prompt);
-            WorkspaceInspector.SaveMetadata(workDir, targetPath, kind);
+            WorkspaceInspector.SaveMetadata(workDir, targetPath, kind, detection, preservationMode);
         }
 
         if (!await ClipboardService.SetTextAsync(prompt))

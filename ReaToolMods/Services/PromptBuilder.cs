@@ -134,7 +134,16 @@ public static partial class PromptBuilder
             if (a.HasApktoolOut) artLines.Add("`apktool_out\\` (Smali 및 리소스 디코드)");
             if (a.HasModProject) artLines.Add("`mod\\` (모드/플러그인 프로젝트 파일)");
             if (a.Docs.Count > 0) artLines.Add($"`docs\\` ({string.Join(", ", a.Docs)})");
-            if (a.HasArchive) artLines.Add("`archive\\` (원본/에셋/응답 스냅샷 보존)");
+            if (a.HasArchive || a.ResponseSnapshotCount > 0 || a.HasSteamSettingsBackup)
+            {
+                var archiveInfo = new List<string>();
+                if (a.HasArchiveManifest) archiveInfo.Add("archive_manifest.md");
+                if (a.HasOfflineMap) archiveInfo.Add("offline_map.md");
+                if (a.ResponseSnapshotCount > 0) archiveInfo.Add($"응답 스냅샷 {a.ResponseSnapshotCount}개");
+                if (a.HasSteamSettingsBackup) archiveInfo.Add("steam_settings 백업");
+                var detail = archiveInfo.Count > 0 ? string.Join(", ", archiveInfo) : "원본/에셋/응답 스냅샷 보존";
+                artLines.Add($"`archive\\` ({detail})");
+            }
 
             if (artLines.Count > 0)
             {
@@ -160,8 +169,11 @@ public static partial class PromptBuilder
         }
         else if (ws.TargetChanged && ws.Metadata != null)
         {
-            sb.AppendLine($"  4. ⚠️ 이전 작업({ws.Metadata.UpdatedAt:yyyy-MM-dd HH:mm}) 이후 대상 파일이 바뀌었습니다(크기/수정 시각 변경). " +
-                          "업데이트된 버전으로 보이면 기존 산출물과 비교해 바뀐 클래스/함수 목록부터 정리해줘.");
+            sb.AppendLine($"  4. ⚠️ 이전 작업({ws.Metadata.UpdatedAt:yyyy-MM-dd HH:mm}) 이후 대상 파일이 바뀌었습니다(크기·수정 시각 또는 SHA-256 해시 변경). " +
+                          "아래 **🔄 업데이트 내성 복구 절차**대로 진행해줘:");
+            sb.AppendLine("     - 기존 `il2cpp_dump\\` · `src\\` · `archive\\`를 덮어쓰지 말고 `il2cpp_dump_v2\\` · `src_v2\\`처럼 새 버전 폴더에 추출해 비교해줘.");
+            sb.AppendLine($"     - `{w}\\docs\\hooks.md` · `{w}\\docs\\offline_map.md`에 기록된 **클래스·메서드 시그니처, 문자열 리터럴, Xref 앵커**를 기준으로 바뀐 심볼/RVA 대조표를 `{w}\\docs\\update_diff.md`에 정리해줘.");
+            sb.AppendLine($"     - RVA 하드코딩 패치가 있다면 시그니처·패턴 앵커로 재매핑하고 `{w}\\docs\\archive_manifest.md`의 버전·SHA-256 해시를 최신화해줘.");
         }
 
         if (ws.ProgressTail != null)
