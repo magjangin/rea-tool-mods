@@ -319,7 +319,7 @@ public static partial class TargetDetector
                 r.HasSteamApi = true;
                 r.SteamApiPath = steamApiPath;
                 var rel = Path.GetRelativePath(root, steamApiPath);
-                r.Evidence.Add($"Steam API 런타임 ({rel}) — 플랫폼·DLC 연동");
+                r.Evidence.Add($"Steam API 런타임 ({rel}) — Steam 앱 연동");
             }
 
             var steamDir = steamApiPath != null ? Path.GetDirectoryName(steamApiPath) : null;
@@ -330,7 +330,7 @@ public static partial class TargetDetector
                 File.Exists(Path.Combine(root, "ColdClientLoader.ini")))
             {
                 r.HasGoldberg = true;
-                r.Evidence.Add("Goldberg 에뮬레이터 설정(steam_settings) 감지됨");
+                r.Evidence.Add("로컬 Steam 설정 폴더(steam_settings) 감지됨");
             }
 
             var appId = FindSteamAppId(dir, root, steamDir);

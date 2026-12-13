@@ -3,7 +3,7 @@
 > **Reverse Engineer Anything (REA) & Game Modding Workflow Helper**  
 > Avalonia UI (.NET 10) 기반의 8종 타겟(EXE · DLL · APK · APP + Unity IL2CPP · Mono · APK · APP) 분석 및 AI 에이전트 연동 도우미
 
-[![Version](https://img.shields.io/badge/version-1.9.0-blue?style=flat-square)](https://github.com/magjangin/rea-tool-mods/releases)
+[![Version](https://img.shields.io/badge/version-1.10.0-blue?style=flat-square)](https://github.com/magjangin/rea-tool-mods/releases)
 [![.NET Version](https://img.shields.io/badge/.NET-10.0-512BD4?style=flat-square&logo=dotnet&logoColor=white)](https://dotnet.microsoft.com/)
 [![Avalonia UI](https://img.shields.io/badge/Avalonia-12.2.1-9A4993?style=flat-square&logo=avalonia&logoColor=white)](https://avaloniaui.net/)
 [![REA Compatibility](https://img.shields.io/badge/REA-Compatible-1F6FEB?style=flat-square)](https://github.com/morluto/rea)
@@ -152,7 +152,7 @@ rea-tool-mods/
 │   │   ├── TargetDetector.cs             # 시그니처 · 폴더 구조 · 압축 엔트리 기반 판별 및 검증
 │   │   ├── PromptBuilder.cs              # 머리말 + 작업 폴더 상태 + 도구 + 공통 규칙
 │   │   ├── PromptBuilder.Steps.cs        # 8종 타겟 · 멀티 엔진별 수행 지침
-│   │   ├── PromptBuilder.Preservation.cs # 개인용 어벤던웨어 보존 서약 · 무한대기 방어 · 5대 오프라인 검증
+│   │   ├── PromptBuilder.Preservation.cs # 로컬 아카이빙 · 오프라인 캐시 폴백 · 무한대기 방어 (인증 무변경)
 │   │   ├── WorkspaceInspector.cs         # 기존 작업 폴더 / PROGRESS.md / .reatool 메타데이터
 │   │   ├── EnvironmentChecker.cs         # 도구 · VT · 녹스 · REA · 모드 로더 점검
 │   │   ├── ToolLocator.cs                # 도구 경로 탐색 (tools/, PATH, 녹스 설치 경로)
@@ -203,6 +203,11 @@ rea-tool-mods/
 ---
 
 ## 📝 릴리즈 노트 (Release Notes)
+
+### v1.10.0 (2026-12)
+- 🛡️ **프롬프트 스코프 정화 — DRM·플랫폼 인증·DLC 우회 문구 완전 제거:** [PromptBuilder.Preservation.cs](ReaToolMods/Services/PromptBuilder.Preservation.cs) 및 [PromptBuilder.cs](ReaToolMods/Services/PromptBuilder.cs)에서 `Goldberg`/`Steamless`/`ColdClientLoader`/`SteamAPI`/`BIsDlcInstalled`/`DLCVerify` 등 인증·라이선스 우회 지시를 완전히 제거하고, **"로컬 에셋·세이브 아카이빙 및 네트워크 장애 시 로컬 캐시 폴백(인증·라이선스 무변경)"**으로 범위를 명확화하여 AI 에이전트 오탐 거절을 방지.
+- ⚙️ **보존 모드 체크박스 기본값 OFF 복원:** 앱 실행 시 깔끔한 일반 분석·모딩 프롬프트를 기본 생성하며, 로컬 에셋 백업·오프라인 캐시 폴백이 필요할 때만 `📦 로컬 아카이빙·오프라인 폴백 모드`를 켜서 사용하도록 분리.
+- 🧪 **회귀 테스트 가드 강화:** `PromptMatrixTests`에 DRM/인증/DLC 우회 금지어 차단 검증을 추가해 105개 항목 전원 통과 확인.
 
 ### v1.9.0 (2026-12)
 - 📚 **어벤던웨어 보존 문서화 전면 강화 (`docs/` + `H:\memory` 동기화):** [docs/USAGE_SCOPE.md](docs/USAGE_SCOPE.md)와 [docs/WHY_GAME_MODDING.md](docs/WHY_GAME_MODDING.md)에 개인 소유 어벤던웨어 영구 오프라인 보존 6대 울타리와 비유·목적 문장 예시를 신설하고, [docs/PROMPT_TEST.md](docs/PROMPT_TEST.md)·[AGENTS.md](AGENTS.md)·`H:\memory` 보존 플레이북을 `v1.9.0` 동작과 동기화.
