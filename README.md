@@ -3,7 +3,7 @@
 > **Reverse Engineer Anything (REA) & Game Modding Workflow Helper**  
 > Avalonia UI (.NET 10) 기반의 8종 타겟(EXE · DLL · APK · APP + Unity IL2CPP · Mono · APK · APP) 분석 및 AI 에이전트 연동 도우미
 
-[![Version](https://img.shields.io/badge/version-1.8.0-blue?style=flat-square)](https://github.com/magjangin/rea-tool-mods/releases)
+[![Version](https://img.shields.io/badge/version-1.9.0-blue?style=flat-square)](https://github.com/magjangin/rea-tool-mods/releases)
 [![.NET Version](https://img.shields.io/badge/.NET-10.0-512BD4?style=flat-square&logo=dotnet&logoColor=white)](https://dotnet.microsoft.com/)
 [![Avalonia UI](https://img.shields.io/badge/Avalonia-12.2.1-9A4993?style=flat-square&logo=avalonia&logoColor=white)](https://avaloniaui.net/)
 [![REA Compatibility](https://img.shields.io/badge/REA-Compatible-1F6FEB?style=flat-square)](https://github.com/morluto/rea)
@@ -17,7 +17,7 @@
 
 대상 파일을 불러오면 **파일 내용을 검사해 타겟 종류를 자동 판별**하고, 적절한 **작업 폴더(Work Directory)**를 구성한 뒤 **디컴파일 도구 경로 · 단계별 지침 · 아카이빙/보존/오프라인 모드 구현 지침 · 진행 기록 규칙**이 포함된 프롬프트를 생성합니다. 이미 작업하던 폴더가 있으면 **이어서 진행하는 프롬프트**를 만들고, 현재 PC 화면에 실행 중인 **Claude 앱** 및 **Antigravity 앱**으로 프롬프트를 원클릭 전송(자동 포커스 + 붙여넣기 + 전송)할 수 있습니다.
 
-> ⚖️ 본인이 소유한 프로그램의 로컬·싱글플레이 분석과 모드 제작 용도로 사용하세요.
+> ⚖️ 본인이 정당하게 구매·소유한 게임·프로그램의 로컬 싱글플레이 모딩 및 **개인용 어벤던웨어(Abandonware) 영구 오프라인 보존** 용도로 사용하세요 (외부 공유·재배포 금지).
 
 ## ⚠️ 사용 전에 꼭 읽어 주세요
 
@@ -63,8 +63,9 @@
 - `.apk` / `.xapk` / `.apks` / `.aab` 안에 `lib/<abi>/libil2cpp.so` · `libunity.so` → **Unity APK** (ABI, 분할 패키지 여부 표시 및 `config.<abi>.apk` 압축 해제 명령 안내)
 - `.exe` 옆에 `resources\app.asar` → **APP(Electron)**, .NET 관리 어셈블리 EXE → **DLL**
 - **Unreal Engine 4 & 5 (UE4/UE5)**: `<Game>-Win64-Shipping.exe`, `Engine/Binaries/Win64`, `Content\Paks` 또는 IoStore ZenLoader(`.utoc`/`.ucas`) 자동 판별 및 `ue4ss.dll`, `dwmapi.dll` 프록시, `UE4SS-settings.ini` 감지 → UE4SS / REA 슬라이스 가이드 자동 생성
-- **Godot 엔진**: `*.pck` 파일 또는 내장 PCK 감지 → GDRE tools / gdsdecomp 가이드 안내
-- **Steam API 연동 & 안티치트 감지**: `steam_api64.dll`, `steam_appid.txt`, `EasyAntiCheat`, `BattlEye` 감지 → 오프라인 보존 모딩 및 바이패스 필요성 자동 경고
+- **Godot · GameMaker · RPG Maker · NW.js 엔진**: `*.pck`, `data.win`/`game.unx`, `www\data\System.json`·`Game.rgss*`, `nw.dll`+`package.nw` 자동 판별 및 비파괴 오버라이드/보존 가이드 안내
+- **Steam/Goldberg/EOS & 런처 모듈 감지**: 루트 및 `*_Data\Plugins\` 하위 폴더 `steam_api(64).dll`, `steam_settings`/`ColdClientLoader.ini`, `steamapps\appmanifest_*.acf` AppID 자동 추출, `EOSSDK`, `EasyAntiCheat`/`BattlEye` 감지 → 오프라인 보존 및 버전 고정 프롬프트 자동 생성
+- **게임 설치 폴더 드롭 보호**: 게임 설치 루트 폴더를 드롭해도 작업 폴더로 오인하지 않고 실행 파일을 찾아 자동 바인딩 (`.reatool`/`PROGRESS.md` 폴더는 작업 폴더로 이어하기)
 - Unity 버전(UnityPlayer.dll / globalgamemanagers), 설치된 **BepInEx · MelonLoader · UE4SS** 버전과 플러그인 수도 함께 표시
 - 선택한 타겟 버튼과 파일이 맞지 않거나, 확장자와 실제 시그니처가 다르거나, `global-metadata.dat`가 비표준(암호화/보호) 헤더면 **경고**를 표시합니다.
 
@@ -149,7 +150,9 @@ rea-tool-mods/
 │   │   └── ToolLocation.cs
 │   ├── Services/
 │   │   ├── TargetDetector.cs             # 시그니처 · 폴더 구조 · 압축 엔트리 기반 판별 및 검증
-│   │   ├── PromptBuilder.cs              # 머리말 + 작업 폴더 상태 + 도구 + 타겟별 단계 + 공통 규칙
+│   │   ├── PromptBuilder.cs              # 머리말 + 작업 폴더 상태 + 도구 + 공통 규칙
+│   │   ├── PromptBuilder.Steps.cs        # 8종 타겟 · 멀티 엔진별 수행 지침
+│   │   ├── PromptBuilder.Preservation.cs # 개인용 어벤던웨어 보존 서약 · 무한대기 방어 · 5대 오프라인 검증
 │   │   ├── WorkspaceInspector.cs         # 기존 작업 폴더 / PROGRESS.md / .reatool 메타데이터
 │   │   ├── EnvironmentChecker.cs         # 도구 · VT · 녹스 · REA · 모드 로더 점검
 │   │   ├── ToolLocator.cs                # 도구 경로 탐색 (tools/, PATH, 녹스 설치 경로)
@@ -200,6 +203,10 @@ rea-tool-mods/
 ---
 
 ## 📝 릴리즈 노트 (Release Notes)
+
+### v1.9.0 (2026-12)
+- 📚 **어벤던웨어 보존 문서화 전면 강화 (`docs/` + `H:\memory` 동기화):** [docs/USAGE_SCOPE.md](docs/USAGE_SCOPE.md)와 [docs/WHY_GAME_MODDING.md](docs/WHY_GAME_MODDING.md)에 개인 소유 어벤던웨어 영구 오프라인 보존 6대 울타리와 비유·목적 문장 예시를 신설하고, [docs/PROMPT_TEST.md](docs/PROMPT_TEST.md)·[AGENTS.md](AGENTS.md)·`H:\memory` 보존 플레이북을 `v1.9.0` 동작과 동기화.
+- 🧹 **전수 코드/프로젝트 구조 감사 및 릴리즈 마감:** 모든 `.cs` 파일 600줄 미만 모듈 분할 검증, Release 경고 0 · `PromptTests` 105개 항목 전원 통과 확인 및 단일 파일 배포(`Publish\ReaToolMods.exe`) 최신화.
 
 ### v1.8.0 (2026-12)
 - 🛡️ **업데이트 내성 자동 복구 워크플로 (`TargetSha256` + `update_diff.md`):** `.reatool/workspace.json`에 256MB 이하 바이너리의 SHA-256 해시·엔진 버전·보존 모드 상태를 함께 저장해 크기와 타임스탬프가 같은 핫픽스 패치까지 정밀 감지하고, 변경 시 기존 산출물을 보존한 채 `il2cpp_dump_v2\`·`src_v2\` 비교 및 시그니처 앵커 재매핑(`docs\update_diff.md`) 절차를 프롬프트에 자동 주입.
