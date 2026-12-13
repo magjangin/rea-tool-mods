@@ -1,0 +1,256 @@
+using System.Text;
+using ReaToolMods.Models;
+using ReaToolMods.Services;
+using ReaToolMods.ViewModels;
+
+namespace PromptTests;
+
+internal static class ViewModelAndResilienceTests
+{
+    public static async Task RunAsync(TestContext ctx)
+    {
+        var vm = await RunViewModelTestsAsync(ctx);
+        RunResilienceTests(ctx, vm);
+    }
+
+    private static async Task<MainViewModel> RunViewModelTestsAsync(TestContext ctx)
+    {
+        // ───────── C. ViewModel 흐름 ─────────
+        var vm = new MainViewModel();
+        await TestContext.Until(() => !vm.IsCheckingEnvironment && vm.EnvironmentChecks.Count > 0, 60);
+
+        vm.TargetFilePath = ctx.Il2Exe;   // 직접 입력과 같은 경로
+        await TestContext.Until(() => vm.SelectedTargetCategory == "Unity IL2CPP" && vm.StatusMessage.Contains("판별 완료"), 20);
+        ctx.Check("C.VM", "경로 입력 → 자동 판별 Unity IL2CPP + 버튼 선택/🔎 표시",
+            vm.SelectedTargetCategory == "Unity IL2CPP" && vm.UnityTargets[0].IsSelected && vm.UnityTargets[0].IsDetected, vm.DetectionSummary);
+        ctx.Check("C.VM", "작업 폴더 자동 이름 = <ReposRoot>\\IlGame-unity-il2cpp",
+            vm.WorkDirPath == Path.Combine(MainViewModel.ReposRoot, "IlGame-unity-il2cpp"), vm.WorkDirPath);
+        ctx.Check("C.VM", "프롬프트에 판별된 GameAssembly 경로", vm.PromptText.Contains(Path.Combine(ctx.Il2Root, "GameAssembly.dll")), "");
+
+        vm.UnityTargets[1].SelectCommand.Execute(null);   // Mono 버튼
+        ctx.Check("C.VM", "Mono 버튼 → 판별 결과 불일치 경고 + 폴더 접미사 변경",
+            vm.ValidationWarning.Contains("자동 판별 결과는 [Unity IL2CPP]") && vm.WorkDirPath.EndsWith("-unity-mono"), vm.ValidationWarning);
+
+        vm.UnityTargets[2].SelectCommand.Execute(null);   // Unity APK 버튼
+        ctx.Check("C.VM", "Unity APK 버튼 + .exe → 확장자 경고", vm.ValidationWarning.Contains("'.exe' 파일이 맞지 않습니다"), vm.ValidationWarning);
+
+        var resumeDir = Path.Combine(ctx.Work, "UnityIl2Cpp-resume");
+        vm.UnityTargets[0].SelectCommand.Execute(null);
+        vm.WorkDirPath = resumeDir;   // 사용자가 직접 입력
+        ctx.Check("C.VM", "작업 폴더 직접 입력 → 이어하기 프롬프트", vm.PromptText.Contains("**기존 작업에 이어서**") && vm.WorkspaceSummary.Contains("기존 작업 폴더"), vm.WorkspaceSummary);
+        vm.GeneralTargets[0].SelectCommand.Execute(null);  // EXE 버튼
+        ctx.Check("C.VM", "직접 고른 작업 폴더는 타겟을 바꿔도 유지", vm.WorkDirPath == resumeDir, vm.WorkDirPath);
+
+        vm.PromptText = "사용자가 직접 고친 프롬프트";
+        await vm.CheckEnvironmentAsync();
+        ctx.Check("C.VM", "환경 재점검이 사용자가 고친 프롬프트를 덮어쓰지 않음", vm.PromptText == "사용자가 직접 고친 프롬프트", "");
+        vm.RegeneratePromptManually();
+        ctx.Check("C.VM", "🔄 다시 생성은 덮어씀", vm.PromptText.StartsWith("# [EXE]"), "");
+
+        ctx.Check("C.VM", "기본값: 아카이빙·오프라인 보존 모드 OFF", !vm.IncludePreservationMode && !vm.PromptText.Contains("## 아카이빙 · 보존 · 오프라인 모드 구현"), "");
+        vm.IncludePreservationMode = true;
+        ctx.Check("C.VM", "보존 모드 토글 ON → 필수 목표·섹션 즉시 반영",
+            vm.PromptText.Contains("+ 아카이빙·오프라인 보존 모드 요청") && vm.PromptText.Contains("## 아카이빙 · 보존 · 오프라인 모드 구현"), "");
+        vm.IncludePreservationMode = false;
+        ctx.Check("C.VM", "보존 모드 토글 OFF → 일반 프롬프트 복귀",
+            !vm.PromptText.Contains("+ 아카이빙·오프라인 보존 모드 요청") && !vm.PromptText.Contains("## 아카이빙 · 보존 · 오프라인 모드 구현"), "");
+
+        if (ctx.Alias != null)
+        {
+            var vmAlias = new MainViewModel();
+            vmAlias.TargetFilePath = ctx.Alias;
+            await TestContext.Until(() => vmAlias.StatusMessage.Contains("판별 완료"), 20);
+            ctx.Check("C.VM", "앱 실행 별칭 입력 → 대상 경로가 실제 exe로 바뀌고 오류 경고 없음",
+                File.Exists(vmAlias.TargetFilePath) && !vmAlias.TargetFilePath.Equals(ctx.Alias, StringComparison.OrdinalIgnoreCase) &&
+                !vmAlias.ValidationWarning.Contains("판별 중 오류") && vmAlias.PromptText.Contains($"- 대상 파일: {vmAlias.TargetFilePath}"),
+                $"{vmAlias.TargetFilePath} | {vmAlias.ValidationWarning}");
+        }
+
+        // 접미사가 다른 기존 폴더 재사용 (v1.3 폴더 / workspace.json 폴더) — ReposRoot에 임시 폴더를 만들고 정리
+        var unique = "ReaToolPromptTest" + Guid.NewGuid().ToString("N")[..6];
+        var legacyExeDir = Path.Combine(ctx.Fx, unique);
+        var legacyExe = Path.Combine(legacyExeDir, unique + ".exe");
+        TestContext.Copy(ctx.NativeExe, legacyExe);
+        TestContext.Copy(ctx.NativeDll, Path.Combine(legacyExeDir, "GameAssembly.dll"));
+        TestContext.Put(Path.Combine(legacyExeDir, unique + "_Data", "il2cpp_data", "Metadata", "global-metadata.dat"), TestContext.Meta(29));
+        var legacyWork = Path.Combine(MainViewModel.ReposRoot, unique + "-windows");
+        var metaExe = Path.Combine(ctx.Fx, "Libs", unique + "Lib.dll");
+        TestContext.Copy(ctx.ManagedDll, metaExe);
+        var metaWork = Path.Combine(MainViewModel.ReposRoot, unique + "Lib-oldsuffix");
+        try
+        {
+            Directory.CreateDirectory(legacyWork);
+            File.WriteAllText(Path.Combine(legacyWork, "claude_prompt.md"), $"- 대상 바이너리: {legacyExe}\n");
+            var vm2 = new MainViewModel();
+            vm2.TargetFilePath = legacyExe;
+            await TestContext.Until(() => vm2.StatusMessage.Contains("판별 완료"), 20);
+            ctx.Check("C.VM", "v1.3 폴더(<이름>-windows, claude_prompt.md) 재사용", vm2.WorkDirPath == legacyWork, vm2.WorkDirPath);
+
+            WorkspaceInspector.SaveMetadata(metaWork, metaExe, TargetKind.Dll);
+            vm2.TargetFilePath = metaExe;
+            await TestContext.Until(() => vm2.StatusMessage.Contains("판별 완료") && vm2.SelectedTargetCategory == "DLL", 20);
+            ctx.Check("C.VM", ".reatool/workspace.json이 같은 대상을 가리키는 폴더 재사용", vm2.WorkDirPath == metaWork, vm2.WorkDirPath);
+        }
+        finally
+        {
+            foreach (var d in new[] { legacyWork, metaWork }) if (Directory.Exists(d)) Directory.Delete(d, true);
+        }
+        ctx.Skip("C.VM", "작업 폴더 선택 시 이전 대상 복원", "폴더 선택 대화상자(UI) 필요 — 같은 로직(LoadMetadata)은 위 재사용 테스트로 확인");
+
+        return vm;
+    }
+
+    private static void RunResilienceTests(TestContext ctx, MainViewModel vm)
+    {
+        // ───────── D. 내성 및 성능 최적화 검증 (Resilience & Bottlenecks) ─────────
+        // 1. 파일 잠금 공유 위반 방지 검증 (타 프로세스가 쓰기 잠금 상태여도 판별 성공)
+        var lockedExe = Path.Combine(ctx.Fx, "LockedGame.exe");
+        TestContext.Copy(ctx.NativeExe, lockedExe);
+        using (var lockStream = new FileStream(lockedExe, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite | FileShare.Delete))
+        {
+            var detectResult = TargetDetector.Detect(lockedExe);
+            ctx.Check("D.내성", "파일 잠금 상태(SafeOpenRead) 동시 접근 판별",
+                detectResult.Kind == TargetKind.Exe && detectResult.Warnings.Count == 0,
+                string.Join(" · ", detectResult.Evidence));
+        }
+
+        // 2. 대용량 PROGRESS.md 역방향 버퍼링 검증 (10만 바이트 / 2,000줄)
+        var largeWork = Path.Combine(ctx.Work, "LargeProgressWork");
+        Directory.CreateDirectory(largeWork);
+        var progressPath = Path.Combine(largeWork, "PROGRESS.md");
+        var sbLines = new StringBuilder();
+        for (int i = 1; i <= 2000; i++) sbLines.AppendLine($"[완료] {i}단계 — 메모 내용 {i}");
+        File.WriteAllText(progressPath, sbLines.ToString());
+        var largeWs = WorkspaceInspector.Inspect(largeWork, lockedExe);
+        bool tailOk = largeWs.ProgressTail != null &&
+                      largeWs.ProgressTail.Contains("2000단계") &&
+                      largeWs.ProgressTail.Contains("1985단계") &&
+                      !largeWs.ProgressTail.Contains("1000단계"); // 끝 20줄만 포함
+        ctx.Check("D.내성", "대용량 PROGRESS.md 역방향 버퍼링 (끝 20줄 추출)", tailOk, $"tail 길이: {largeWs.ProgressTail?.Length ?? 0}");
+
+        // 3. AgentApps 동적 실행 파일 해결 검증
+        bool agentOk = AgentApps.Claude != null && AgentApps.Antigravity != null &&
+                       AgentApps.Cursor != null && AgentApps.VSCode != null &&
+                       AgentApps.All.Count >= 4;
+        ctx.Check("D.내성", "에이전트 앱(Claude/Antigravity/Cursor/VSCode) 동적 후보 경로 설정", agentOk,
+            $"Claude: {AgentApps.Claude?.ExecutablePath ?? "(없음)"} | Antigravity: {AgentApps.Antigravity?.ExecutablePath ?? "(없음)"} | Cursor: {AgentApps.Cursor?.ExecutablePath ?? "(없음)"}");
+
+        // 4. Unreal Engine 게임 프로젝트 구조 및 UE4SS 모드 로더 감지 검증
+        var ueRoot = Path.Combine(ctx.Fx, "FakeUnrealGame");
+        var ueEngine = Path.Combine(ueRoot, "Engine", "Binaries", "Win64");
+        var ueBin = Path.Combine(ueRoot, "FakeGame", "Binaries", "Win64");
+        var uePaks = Path.Combine(ueRoot, "FakeGame", "Content", "Paks");
+        Directory.CreateDirectory(ueEngine);
+        Directory.CreateDirectory(ueBin);
+        Directory.CreateDirectory(uePaks);
+        File.WriteAllText(Path.Combine(uePaks, "FakeGame-Windows.pak"), "PAK_DATA");
+        File.WriteAllText(Path.Combine(uePaks, "FakeGame-Windows.utoc"), "UTOC_DATA"); // IoStore -> UE5
+        var ueExe = Path.Combine(ueBin, "FakeGame-Win64-Shipping.exe");
+        TestContext.Copy(ctx.NativeExe, ueExe);
+        File.WriteAllText(Path.Combine(ueBin, "ue4ss.dll"), "UE4SS_DLL");
+        File.WriteAllText(Path.Combine(ueBin, "dwmapi.dll"), "PROXY_DLL");
+        File.WriteAllText(Path.Combine(ueBin, "UE4SS-settings.ini"), "[Settings]");
+
+        var ueDetect = TargetDetector.Detect(ueExe);
+        bool ueOk = ueDetect.Kind == TargetKind.Exe &&
+                    ueDetect.Engine == "UnrealEngine" &&
+                    ueDetect.UnrealVersion == "UE5" &&
+                    ueDetect.ModLoaders.Any(m => m.Contains("UE4SS"));
+        ctx.Check("D.내성", "Unreal Engine(UE5) 및 UE4SS 모드 로더 감지", ueOk,
+            $"Engine: {ueDetect.Engine} ({ueDetect.UnrealVersion}), Loaders: {string.Join(", ", ueDetect.ModLoaders)}");
+
+        // 5. Steam API 및 안티치트(Easy Anti-Cheat) 감지 검증
+        File.WriteAllText(Path.Combine(ueBin, "steam_api64.dll"), "STEAM_API");
+        File.WriteAllText(Path.Combine(ueBin, "steam_appid.txt"), "1234560");
+        Directory.CreateDirectory(Path.Combine(ueBin, "EasyAntiCheat"));
+        var steamDetect = TargetDetector.Detect(ueExe);
+        bool steamOk = steamDetect.HasSteamApi &&
+                       steamDetect.SteamAppId == "1234560" &&
+                       steamDetect.AntiCheat == "EasyAntiCheat";
+        ctx.Check("D.내성", "Steam API 런타임, AppID, Easy Anti-Cheat 감지", steamOk,
+            $"Steam: {steamDetect.HasSteamApi} (ID: {steamDetect.SteamAppId}), AntiCheat: {steamDetect.AntiCheat}");
+
+        // 6. WorkspaceInspector 산출물 인벤토리(Artifact Inventory) 스캔 검증
+        var artWork = Path.Combine(ctx.Work, "ArtifactTestWork");
+        var dumpDir = Path.Combine(artWork, "il2cpp_dump");
+        var slicesDir = Path.Combine(artWork, "slices");
+        var docsDir = Path.Combine(artWork, "docs");
+        Directory.CreateDirectory(dumpDir);
+        Directory.CreateDirectory(slicesDir);
+        Directory.CreateDirectory(docsDir);
+        File.WriteAllText(Path.Combine(dumpDir, "dump.cs"), new string('A', 5000));
+        File.WriteAllText(Path.Combine(dumpDir, "script.json"), new string('B', 3000));
+        File.WriteAllText(Path.Combine(slicesDir, "PlayerController.dll"), "SLICE");
+        File.WriteAllText(Path.Combine(slicesDir, "GameManager.dll"), "SLICE");
+        File.WriteAllText(Path.Combine(docsDir, "analysis.md"), "# Analysis");
+
+        var artifacts = WorkspaceInspector.ScanArtifacts(artWork);
+        bool artOk = artifacts.HasIl2CppDump &&
+                     artifacts.DumpCsSize != null &&
+                     artifacts.Slices.Count == 2 &&
+                     artifacts.Docs.Contains("analysis.md");
+        ctx.Check("D.내성", "작업 폴더 산출물 인벤토리(Artifact Inventory) 스캔", artOk,
+            $"dump.cs: {artifacts.DumpCsSize}, Slices: {string.Join(", ", artifacts.Slices)}, Docs: {string.Join(", ", artifacts.Docs)}");
+
+        // 7. PromptBuilder에 언리얼 엔진 및 산출물 인벤토리 지침 주입 검증
+        var promptCtx = new PromptContext(
+            TargetCatalog.Get(TargetKind.Exe),
+            ueExe,
+            artWork,
+            ueDetect,
+            new WorkspaceState(true, ["il2cpp_dump\\", "slices\\", "docs\\"], 3, null, null, null, false, false, artifacts),
+            ToolLocator.LocateAll());
+        var generatedPrompt = PromptBuilder.Build(promptCtx);
+        bool promptOk = generatedPrompt.Contains("Unreal Engine") &&
+                        generatedPrompt.Contains("UE4SS") &&
+                        generatedPrompt.Contains("📦 이미 확보된 핵심 산출물") &&
+                        generatedPrompt.Contains("PlayerController.dll");
+        ctx.Check("D.내성", "PromptBuilder 언리얼 엔진 지침 및 산출물 인벤토리 프롬프트 주입", promptOk,
+            $"언리얼/산출물 키워드 포함 확인 (길이: {generatedPrompt.Length}자)");
+
+        // 8. MainViewModel 버전 표기 어셈블리 동기화 검증
+        ctx.Check("D.내성", "MainViewModel AppVersion/Title 어셈블리 버전 동기화",
+            vm.AppVersion == "v1.6.0" && vm.Title.Contains("v1.6.0"),
+            $"AppVersion={vm.AppVersion}, Title={vm.Title}");
+
+        // 9. Win32 창 검색 빈/미존재 키워드 안전성 및 EnvironmentChecker 예외 방어
+        var missingHwnd = WindowsAutomation.FindOpenWindow("__nonexistent_rea_proc__", "__nonexistent_rea_title__");
+        ctx.Check("D.내성", "WindowsAutomation 미존재 창 검색 시 IntPtr.Zero 반환",
+            missingHwnd == IntPtr.Zero,
+            $"hwnd={missingHwnd}");
+
+        // 10. 다수 엔트리 ZIP(1,500개) 1-pass 판별 및 ArrayPool Unity 버전 파싱 검증
+        var manyEntries = Enumerable.Range(0, 1500)
+            .Select(i => ($"assets/data/chunk_{i:D4}.bin", new byte[] { 1 }))
+            .Concat([
+                ("classes.dex", new byte[] { 1 }),
+                ("lib/arm64-v8a/libil2cpp.so", TestContext.ArmElf()),
+                ("assets/bin/Data/Managed/Metadata/global-metadata.dat", TestContext.Meta(31)),
+                ("assets/bin/Data/globalgamemanagers", ctx.Ggm)
+            ])
+            .ToArray();
+        var bigApk = TestContext.Zip(Path.Combine(ctx.Fx, "many_entries_unity.apk"), manyEntries);
+        var bigDetect = TargetDetector.Detect(bigApk);
+        ctx.Check("D.내성", "다수 엔트리 APK(1,500+) 1-pass 판별 및 Unity 버전 파싱",
+            bigDetect.Kind == TargetKind.UnityApk && bigDetect.UnityVersion == "2022.3.10f1" && bigDetect.MetadataVersion == 31,
+            $"Kind={bigDetect.Kind}, Unity={bigDetect.UnityVersion}, Meta={bigDetect.MetadataVersion}");
+
+        // 11. PromptBuilder 불완전한 Tools 딕셔너리 방어 및 WorkspaceInspector 깨진 JSON 내성 검증
+        var emptyToolsCtx = new PromptContext(
+            TargetCatalog.Get(TargetKind.UnityIl2Cpp),
+            ctx.Il2Exe,
+            artWork,
+            null,
+            WorkspaceState.Missing,
+            new Dictionary<ToolId, ToolLocation>());
+        var fallbackPrompt = PromptBuilder.Build(emptyToolsCtx);
+        var corruptWork = Path.Combine(ctx.Work, "CorruptMetaWork");
+        Directory.CreateDirectory(Path.Combine(corruptWork, WorkspaceInspector.MetaDirName));
+        File.WriteAllText(Path.Combine(corruptWork, WorkspaceInspector.MetaDirName, "workspace.json"), "{broken json");
+        File.WriteAllText(Path.Combine(corruptWork, "PROGRESS.md"), "");
+        var corruptWs = WorkspaceInspector.Inspect(corruptWork, ctx.Il2Exe);
+        ctx.Check("D.내성", "PromptBuilder 빈 도구 맵 방어 및 WorkspaceInspector 깨진 JSON 내성",
+            fallbackPrompt.Contains("도구 정보를 찾을 수 없음") && corruptWs.Metadata == null && corruptWs.ProgressTail == null,
+            $"promptLen={fallbackPrompt.Length}");
+    }
+}
