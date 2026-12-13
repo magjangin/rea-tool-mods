@@ -15,15 +15,17 @@ dotnet run --project tests/PromptTests
 
 ---
 
-## 결과 요약 (2026-11-22, 아카이빙·보존·오프라인 모드 지침 추가 후 재실행)
+## 결과 요약 (2026-12-13, v1.9.0 어벤던웨어 보존 · 업데이트 내성 · 병목 최적화 후 재실행)
 
 | 영역 | 내용 | 결과 |
 |---|---|---|
-| A. 판별 | 8종 픽스처 + 앱 실행 별칭이 올바른 타겟으로 판별되는지 | ✅ 8 / 8 + 별칭 1 |
+| A. 판별 | 8종 픽스처 + 앱 실행 별칭이 올바른 타겟으로 판별되는지 | ✅ 9 / 9 |
 | A. 생성 | 8종 타겟 × 5가지 작업 폴더 상태 = 40개 프롬프트 검증 | ✅ 40 / 40 |
-| B. 실행 | 프롬프트의 명령을 그대로 실행 | ✅ 17 통과 · ⏭️ 1 건너뜀 |
-| C. ViewModel | 앱 흐름 (판별 → 폴더 → 경고 → 이어하기 → 재사용) | ✅ 12 통과 · ⏭️ 1 건너뜀 |
-| **합계** | | **78 통과 · 0 실패 · 2 건너뜀** |
+| A. 보존모드 | 8종 타겟 아카이빙·오프라인 보존 모드 ON 프롬프트 검증 | ✅ 8 / 8 |
+| B. 실행 · 경로 | 프롬프트의 명령 및 경로를 실제 도구로 실행 | ✅ 17 통과 · ⏭️ 1 건너뜀 |
+| C. ViewModel | 앱 흐름 (판별 → 폴더 → 경고 → 보존 토글 → 이어하기 → 재사용) | ✅ 15 통과 · ⏭️ 1 건너뜀 |
+| D. 내성 · 병목 | 파일 잠금 · 역방향 버퍼 · UE4SS/GM/RM · Steam/ACF/EOS · SHA-256 · XAPK 인메모리 검사 | ✅ 16 / 16 |
+| **합계** | | **105 통과 · 0 실패 · 2 건너뜀** |
 
 ---
 
@@ -36,7 +38,7 @@ dotnet run --project tests/PromptTests
 | `new` | 없음 | "폴더가 아직 없습니다" + PROGRESS.md 생성 지시, 이어하기 문구 없음 |
 | `empty` | 빈 폴더 | "폴더가 비어 있습니다" |
 | `resume` | `il2cpp_dump\` + `PROGRESS.md` + 같은 대상의 `workspace.json` | "기존 작업에 이어서", PROGRESS.md 먼저 읽기, 최근 기록 첨부, `src_v2` 덮어쓰기 금지, 변경 경고는 **없어야 함** |
-| `changed` | resume + 기록된 파일 크기가 현재와 다름 | "대상 파일이 바뀌었습니다" |
+| `changed` | resume + 기록된 파일 크기가 현재와 다름 (또는 `TargetSha256` 불일치) | "대상 파일이 바뀌었습니다" + `il2cpp_dump_v2\` · `docs\update_diff.md` 업데이트 내성 복구 절차 |
 | `differs` | resume + 기록된 대상 경로가 다른 파일 | "분석용으로 만들어졌습니다" (진행 전 확인 요청) |
 
 모든 프롬프트에 공통으로 검사한 것:
@@ -53,7 +55,8 @@ dotnet run --project tests/PromptTests
 - Unity APK · APP: "REA는 PE만 열 수 있어" 안내가 있고(다른 타겟엔 없어야 함), REA로 네이티브 라이브러리를 열라는 지시(`REA MCP 도구(open_binary…`, `REA inspect_macho로`, `REA로 UnityFramework`)가 없고, `il2cpp_asm`이 덤프 산출물(`dump.cs` · `script.json`)을 가리킴. APP은 `il2cpp_asm --check-encryption` 명령이 있음
 - 개인 사용 안내: APK · Unity APK의 복제 APK 단계에 "개인 기기 전용 안내"와 작업을 멈추지 말라는 문구가 있고(다른 타겟엔 없어야 함), Unity 프리셋 4종의 공통 규칙에 공유 금지 안내가 있음(다른 타겟엔 없어야 함). 기기 전송을 "배포"로 표현하지 않음
 - APK · Unity APK: 원본과 서명이 다른 수정 APK를 덮어쓰지 말라는 경고(`INSTALL_FAILED_UPDATE_INCOMPATIBLE`)와 `.mod` 복제 패키지 안내가 있음. Unity APK는 Play 자동 업데이트 해제 경고, Frida Gadget `script` 모드(`libfrida-gadget.config.so` · `mod.js` · `frida-il2cpp-bridge`), OBB 복사 안내가 모두 포함됨
-- 모든 타겟: `## 아카이빙 · 보존 · 오프라인 모드 지침 (요청 시 수행)` 섹션에 원본 스냅샷(`archive_manifest.md`), 네트워크 의존성 매핑(`offline_map.md`), 로컬 우선 폴백·로컬 세이브 분리·업로드 단락, 단절 환경(오프라인) 실행 검증 및 타겟별 보존·오프라인 포인트가 포함됨
+- 보존 모드 (`PreservationMode: true`, UI 기본값 ON): `## 아카이빙 · 보존 · 오프라인 모드 구현` 섹션에 **개인 소유 어벤던웨어 보존 목적 · 외부 공유 금지 서약**, 원본 스냅샷(`archive_manifest.md`), `.acf` 버전 고정, 시그니처/문자열/Xref 앵커 기반 `offline_map.md`, `archive\responses\` 온라인 선(先) 녹화, **단순 `return true` 금지(`WaitUntil` 무한 대기 방어)**, 로컬 세이브 분리·업로드 단락, 5대 단절 환경 무결성 체크 및 타겟/엔진별(Unity, Unreal, Godot, GameMaker, RPG Maker, NW.js, Android, Electron) 보존 포인트를 포함
+- 내성·병목 검증 (`D.내성` 16항목): `SafeOpenRead` 잠금 파일 판별, 대용량 `PROGRESS.md` 역방향 64KB 버퍼링, Unreal UE5/UE4SS, Unity 하위 `Plugins\` `steam_api64.dll` + `appmanifest_*.acf` AppID 자동 추출 + Goldberg + `EOSSDK`, GameMaker/RPG Maker 판별, 동일 크기·타임스탬프 핫픽스의 `TargetSha256` 변경 감지, 쓰기 잠금 XAPK 리소스 분할팩 스킵·인메모리 검사, 보존 산출물(`archive\responses\`, `archive_manifest.md`, `offline_map.md`) 사전 인덱싱을 검증
 
 ---
 
