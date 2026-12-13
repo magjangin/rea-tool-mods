@@ -287,28 +287,50 @@ public static partial class EnvironmentChecker
 
     public static IEnumerable<EnvironmentCheck> GameChecks(DetectionResult d)
     {
-        if (!TargetCatalog.Get(d.Kind).IsUnity) yield break;
+        var fileName = Path.GetFileName(d.FilePath);
+        if (TargetCatalog.Get(d.Kind).IsUnity)
+        {
+            var facts = new List<string>();
+            if (d.UnityVersion != null) facts.Add($"Unity {d.UnityVersion}");
+            if (d.Backend != null) facts.Add(d.Backend);
+            if (d.MetadataVersion != null) facts.Add($"metadata v{d.MetadataVersion}");
+            if (d.Abis.Count > 0) facts.Add(string.Join("/", d.Abis));
+            yield return new EnvironmentCheck(GroupGame, "Unity 빌드 정보", CheckStatus.Info,
+                facts.Count > 0 ? string.Join(" · ", facts) : "버전 정보를 찾지 못함", fileName);
+        }
+        else if (d.Engine != null)
+        {
+            var engineLabel = d.UnrealVersion != null ? $"{d.Engine} ({d.UnrealVersion})" : d.Engine;
+            yield return new EnvironmentCheck(GroupGame, "게임 엔진 정보", CheckStatus.Info, engineLabel, fileName);
+        }
 
-        var facts = new List<string>();
-        if (d.UnityVersion != null) facts.Add($"Unity {d.UnityVersion}");
-        if (d.Backend != null) facts.Add(d.Backend);
-        if (d.MetadataVersion != null) facts.Add($"metadata v{d.MetadataVersion}");
-        if (d.Abis.Count > 0) facts.Add(string.Join("/", d.Abis));
-        yield return new EnvironmentCheck(GroupGame, "Unity 빌드 정보", CheckStatus.Info,
-            facts.Count > 0 ? string.Join(" · ", facts) : "버전 정보를 찾지 못함", Path.GetFileName(d.FilePath));
+        if (d.HasSteamApi || d.HasGoldberg || d.HasEos)
+        {
+            var platformFacts = new List<string>();
+            if (d.HasSteamApi)
+            {
+                var rel = d.SteamApiPath != null && d.GameRoot != null
+                    ? Path.GetRelativePath(d.GameRoot, d.SteamApiPath)
+                    : "steam_api*.dll";
+                platformFacts.Add($"Steam ({rel})");
+            }
+            if (d.SteamAppId != null) platformFacts.Add($"AppID {d.SteamAppId}");
+            if (d.HasGoldberg) platformFacts.Add("Goldberg steam_settings 감지");
+            if (d.HasEos) platformFacts.Add("EOSSDK 감지");
+            yield return new EnvironmentCheck(GroupGame, "플랫폼 · 보존 상태", CheckStatus.Info,
+                string.Join(" · ", platformFacts), "오프라인 보존");
+        }
 
-        // 모드 로더는 PC 게임 폴더에만 설치되므로 APK/IPA에서는 건너뜀
-        if (d.Kind is not (TargetKind.UnityIl2Cpp or TargetKind.UnityMono) || d.GameRoot == null) yield break;
-
-        if (d.ModLoaders.Count == 0)
+        if (d.ModLoaders.Count > 0)
+        {
+            foreach (var loader in d.ModLoaders)
+                yield return new EnvironmentCheck(GroupGame, "모드 로더", CheckStatus.Ok, loader, "모드 실행 검증");
+        }
+        else if (d.Kind is TargetKind.UnityIl2Cpp or TargetKind.UnityMono && d.GameRoot != null)
         {
             yield return new EnvironmentCheck(GroupGame, "모드 로더", CheckStatus.Info,
                 $"BepInEx / MelonLoader 미설치 — 모드 실행 검증 단계에서 필요합니다 ({d.GameRoot})", "모드 실행 검증");
-            yield break;
         }
-
-        foreach (var loader in d.ModLoaders)
-            yield return new EnvironmentCheck(GroupGame, "모드 로더", CheckStatus.Ok, loader, "모드 실행 검증");
     }
 
     // ───────────────────────── 프로세스 실행 ─────────────────────────

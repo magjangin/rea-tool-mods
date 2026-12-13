@@ -253,8 +253,7 @@ public partial class MainViewModel
 
         if (Directory.Exists(path) && !path.EndsWith(".app", StringComparison.OrdinalIgnoreCase))
         {
-            var exeInDir = Directory.EnumerateFiles(path, "*.exe")
-                .FirstOrDefault(f => Directory.Exists(Path.Combine(path, Path.GetFileNameWithoutExtension(f) + "_Data")));
+            var exeInDir = TargetDetector.TryFindGameExecutableInDirectory(path);
             if (exeInDir != null)
             {
                 SetTarget(exeInDir);

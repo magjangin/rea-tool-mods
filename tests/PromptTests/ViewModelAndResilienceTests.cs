@@ -47,13 +47,13 @@ internal static class ViewModelAndResilienceTests
         vm.RegeneratePromptManually();
         ctx.Check("C.VM", "🔄 다시 생성은 덮어씀", vm.PromptText.StartsWith("# [EXE]"), "");
 
-        ctx.Check("C.VM", "기본값: 아카이빙·오프라인 보존 모드 OFF", !vm.IncludePreservationMode && !vm.PromptText.Contains("## 아카이빙 · 보존 · 오프라인 모드 구현"), "");
-        vm.IncludePreservationMode = true;
-        ctx.Check("C.VM", "보존 모드 토글 ON → 필수 목표·섹션 즉시 반영",
-            vm.PromptText.Contains("+ 아카이빙·오프라인 보존 모드 요청") && vm.PromptText.Contains("## 아카이빙 · 보존 · 오프라인 모드 구현"), "");
+        ctx.Check("C.VM", "기본값: 아카이빙·오프라인 보존 모드 ON", vm.IncludePreservationMode && vm.PromptText.Contains("## 아카이빙 · 보존 · 오프라인 모드 구현"), "");
         vm.IncludePreservationMode = false;
         ctx.Check("C.VM", "보존 모드 토글 OFF → 일반 프롬프트 복귀",
             !vm.PromptText.Contains("+ 아카이빙·오프라인 보존 모드 요청") && !vm.PromptText.Contains("## 아카이빙 · 보존 · 오프라인 모드 구현"), "");
+        vm.IncludePreservationMode = true;
+        ctx.Check("C.VM", "보존 모드 토글 ON → 필수 목표·섹션 즉시 반영",
+            vm.PromptText.Contains("+ 아카이빙·오프라인 보존 모드 요청") && vm.PromptText.Contains("## 아카이빙 · 보존 · 오프라인 모드 구현"), "");
 
         if (ctx.Alias != null)
         {
@@ -210,7 +210,7 @@ internal static class ViewModelAndResilienceTests
 
         // 8. MainViewModel 버전 표기 어셈블리 동기화 검증
         ctx.Check("D.내성", "MainViewModel AppVersion/Title 어셈블리 버전 동기화",
-            vm.AppVersion == "v1.6.0" && vm.Title.Contains("v1.6.0"),
+            vm.AppVersion == "v1.7.0" && vm.Title.Contains("v1.7.0"),
             $"AppVersion={vm.AppVersion}, Title={vm.Title}");
 
         // 9. Win32 창 검색 빈/미존재 키워드 안전성 및 EnvironmentChecker 예외 방어
@@ -252,5 +252,63 @@ internal static class ViewModelAndResilienceTests
         ctx.Check("D.내성", "PromptBuilder 빈 도구 맵 방어 및 WorkspaceInspector 깨진 JSON 내성",
             fallbackPrompt.Contains("도구 정보를 찾을 수 없음") && corruptWs.Metadata == null && corruptWs.ProgressTail == null,
             $"promptLen={fallbackPrompt.Length}");
+
+        // 12. Unity 하위 Plugins steam_api64 + 상위 .acf AppID 추출 + Goldberg + EOSSDK 감지 검증
+        var steamApps = Path.Combine(ctx.Fx, "FakeSteam", "steamapps");
+        var steamGame = Path.Combine(steamApps, "common", "PreservedUnityGame");
+        var steamPlugins = Path.Combine(steamGame, "PreservedUnityGame_Data", "Plugins", "x86_64");
+        var steamManaged = Path.Combine(steamGame, "PreservedUnityGame_Data", "Managed");
+        Directory.CreateDirectory(steamPlugins);
+        Directory.CreateDirectory(steamManaged);
+        Directory.CreateDirectory(Path.Combine(steamPlugins, "steam_settings"));
+        var steamExe = Path.Combine(steamGame, "PreservedUnityGame.exe");
+        TestContext.Copy(ctx.NativeExe, steamExe);
+        TestContext.Copy(ctx.ManagedDll, Path.Combine(steamManaged, "Assembly-CSharp.dll"));
+        File.WriteAllText(Path.Combine(steamPlugins, "steam_api64.dll"), "STEAM64");
+        File.WriteAllText(Path.Combine(steamGame, "EOSSDK-Win64-Shipping.dll"), "EOS");
+        File.WriteAllText(Path.Combine(steamApps, "appmanifest_774171.acf"), "\"AppState\"\n{\n\t\"appid\"\t\t\"774171\"\n\t\"installdir\"\t\t\"PreservedUnityGame\"\n}\n");
+        var steamGameDetect = TargetDetector.Detect(steamGame); // 폴더 직접 판별
+        var steamPrompt = PromptBuilder.Build(new PromptContext(
+            TargetCatalog.Get(TargetKind.UnityMono),
+            steamExe,
+            Path.Combine(ctx.Work, "PreservedUnityWork"),
+            steamGameDetect,
+            WorkspaceState.Missing,
+            ctx.Tools,
+            PreservationMode: true));
+        bool steamSubOk = steamGameDetect.Kind == TargetKind.UnityMono &&
+                          steamGameDetect.HasSteamApi &&
+                          steamGameDetect.SteamAppId == "774171" &&
+                          steamGameDetect.HasGoldberg &&
+                          steamGameDetect.HasEos &&
+                          steamPrompt.Contains("appmanifest_774171.acf") &&
+                          steamPrompt.Contains("EOSSDK") &&
+                          !steamPrompt.Contains("안티치트") && !steamPrompt.Contains("DRM");
+        ctx.Check("D.내성", "Unity 하위 Plugins Steam/Goldberg/EOS 및 .acf AppID 자동 추출 + 폴더 판별", steamSubOk,
+            $"AppID={steamGameDetect.SteamAppId}, Goldberg={steamGameDetect.HasGoldberg}, EOS={steamGameDetect.HasEos}");
+
+        // 13. GameMaker / RPG Maker 엔진 판별 및 엔진별 보존 프롬프트 검증
+        var gmDir = Path.Combine(ctx.Fx, "FakeGameMaker");
+        Directory.CreateDirectory(gmDir);
+        var gmExe = Path.Combine(gmDir, "FakeGM.exe");
+        TestContext.Copy(ctx.NativeExe, gmExe);
+        File.WriteAllText(Path.Combine(gmDir, "data.win"), "FORM");
+        var gmDetect = TargetDetector.Detect(gmExe);
+        var gmPrompt = PromptBuilder.Build(new PromptContext(
+            TargetCatalog.Get(TargetKind.Exe), gmExe, Path.Combine(ctx.Work, "GMWork"), gmDetect, WorkspaceState.Missing, ctx.Tools, PreservationMode: true));
+
+        var rmDir = Path.Combine(ctx.Fx, "FakeRpgMaker");
+        Directory.CreateDirectory(Path.Combine(rmDir, "www", "data"));
+        var rmExe = Path.Combine(rmDir, "Game.exe");
+        TestContext.Copy(ctx.NativeExe, rmExe);
+        File.WriteAllText(Path.Combine(rmDir, "www", "data", "System.json"), "{}");
+        var rmDetect = TargetDetector.Detect(rmExe);
+        var rmPrompt = PromptBuilder.Build(new PromptContext(
+            TargetCatalog.Get(TargetKind.Exe), rmExe, Path.Combine(ctx.Work, "RMWork"), rmDetect, WorkspaceState.Missing, ctx.Tools, PreservationMode: true));
+
+        ctx.Check("D.내성", "GameMaker / RPG Maker 판별 및 엔진별 보존 프롬프트 생성",
+            gmDetect.Engine == "GameMaker" && gmPrompt.Contains("UndertaleModTool") &&
+            rmDetect.Engine == "RPGMaker" && rmPrompt.Contains("plugins.js"),
+            $"GM={gmDetect.Engine}, RM={rmDetect.Engine}");
     }
 }

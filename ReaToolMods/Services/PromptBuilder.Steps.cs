@@ -63,6 +63,45 @@ public static partial class PromptBuilder
                 """;
         }
 
+        if (d?.Engine == "GameMaker")
+        {
+            return $"""
+                1. GameMaker (`data.win` / `game.unx`) 리소스 및 GML 추출
+                   - 대상: `{Target(ctx)}` (루트: `{d.GameRoot ?? "<게임 루트>"}`)
+                   - UndertaleModTool(CLI 또는 GUI)로 `data.win`의 스크립트(GML), 룸, 오브젝트, 오디오/스프라이트 인덱스를 '{w}\extracted_gml'에 내보내고 '{w}\docs\analysis.md'에 정리해줘.
+                   - 런타임 네이티브 모듈(Steam/네트워크 래퍼)이 10MB 이하이거나 특정 함수 RVA를 볼 때는 REA 또는 `pe_slice`로 병행 확인해줘:
+                     `{Tool(ctx, ToolId.PeSlice)} --dll "{Target(ctx)}" --rva <함수 RVA> --out "{w}\slices\sub_<RVA>.dll"`
+                2. 후킹 및 패치 포인트 정리
+                   - 초기화, 플랫폼/네트워크 호출, 세이브 입출력 GML 스크립트를 '{w}\docs\hooks.md'에 정리해줘.
+                3. 비파괴 패치 스켈레톤 및 검증
+                   - 원본 `data.win`을 '{w}\input'에 복사해 패치 스크립트를 검증한 뒤, 적용 결과와 실행 로그를 '{w}\logs\'에 남겨줘.
+                """;
+        }
+
+        if (d?.Engine == "RPGMaker")
+        {
+            return $"""
+                1. RPG Maker 데이터 및 JS/RGSS 스크립트 분석
+                   - 대상: `{Target(ctx)}` (루트: `{d.GameRoot ?? "<게임 루트>"}`)
+                   - `www\data\`(MV) 또는 `data\`(MZ)의 JSON 테이블과 `js\plugins.js` 및 플러그인 스크립트(또는 `Game.rgss*` 아카이브)를 파악해 '{w}\docs\analysis.md'에 정리해줘.
+                2. 플러그인 스켈레톤 및 후킹 포인트 도출
+                   - 원본 JSON/스크립트를 직접 덮어쓰지 않고 커스텀 JS 플러그인(또는 로컬 리소스 오버라이드)으로 동작을 확장할 지점을 '{w}\docs\hooks.md'에 정리해줘.
+                3. 로컬 실행 검증
+                   - `{w}\mod`에 플러그인 스켈레톤을 작성하고 로컬 실행 로그와 세이브 입출력 동작을 검증해줘.
+                """;
+        }
+
+        if (d?.Engine == "NW.js")
+        {
+            return $"""
+                1. NW.js 패키지(`package.nw` / `package.json`) 추출 및 진입점 분석
+                   - 대상: `{Target(ctx)}` (루트: `{d.GameRoot ?? "<게임 루트>"}`)
+                   - `package.nw`(ZIP 형식)를 '{w}\extracted'에 풀어 main 스크립트, 네트워크 호출, 로컬 저장소 경로를 '{w}\docs\analysis.md'에 정리해줘.
+                2. 패치 스켈레톤 및 로컬 실행 검증
+                   - '{w}\extracted'에서 로컬 스텁/모드 스크립트를 구성하고 실행 및 로그를 검증해줘.
+                """;
+        }
+
         return $"""
             1. 정적 분석 및 의사코드 덤프
                - REA(open_binary → binary_overview → list_procedures / procedure_pseudo_code)로 Import/Export, 문자열, 엔트리포인트를 정리해 '{w}\decompiled'에 저장해줘.

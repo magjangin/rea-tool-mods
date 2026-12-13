@@ -169,6 +169,11 @@ internal static class PromptMatrixTests
                  stepsPart.Contains($"{w}\\archive\\responses\\") && stepsPart.Contains("로컬 리플레이(목) 서버") &&
                  stepsPart.Contains("로컬 우선 폴백") && stepsPart.Contains("단절 환경(오프라인) 실행 검증"),
                  "아카이빙 · 보존 · 오프라인 모드 공통 지침 누락");
+            Need(stepsPart.Contains("개인 소유 어벤던웨어 보존 목적") &&
+                 stepsPart.Contains("단순 `return true` 금지") &&
+                 stepsPart.Contains("시그니처, 고유 문자열 리터럴") &&
+                 stepsPart.Contains("5대 무결성 체크"),
+                 "개인 보존 서약 · 무한대기 방어 · 시그니처 앵커 · 5대 무결성 검증 누락");
             if (profile.Kind is TargetKind.UnityIl2Cpp or TargetKind.UnityMono)
                 Need(stepsPart.Contains("UnityWebRequest") && stepsPart.Contains("Addressables") &&
                      stepsPart.Contains("SteamAPI") && stepsPart.Contains("BIsDlcInstalled") &&
