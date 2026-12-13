@@ -210,7 +210,7 @@ internal static class ViewModelAndResilienceTests
 
         // 8. MainViewModel 버전 표기 어셈블리 동기화 검증
         ctx.Check("D.내성", "MainViewModel AppVersion/Title 어셈블리 버전 동기화",
-            vm.AppVersion == "v1.8.0" && vm.Title.Contains("v1.8.0"),
+            vm.AppVersion == "v1.9.0" && vm.Title.Contains("v1.9.0"),
             $"AppVersion={vm.AppVersion}, Title={vm.Title}");
 
         // 9. Win32 창 검색 빈/미존재 키워드 안전성 및 EnvironmentChecker 예외 방어
