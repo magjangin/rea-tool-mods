@@ -82,6 +82,10 @@ internal static class PromptMatrixTests
         Need(!p.Contains("복호화하지 말고"), "복호화 멈춤 지시가 남아 있음");
         Need(!p.Contains("## 시작 전 확인") && !p.Contains("가드레일") && !p.Contains("구조 → 덤프 → 웹 검색"), "Unity 가드레일 섹션이 남아 있음");
         Need(!p.Contains("안티치트") && !p.Contains("DRM") && !p.Contains("크랙") && !p.Contains("서버 검증"), "안티치트/DRM/크랙/서버 검증 문구가 남아 있음");
+        Need(!p.Contains("Goldberg") && !p.Contains("Steamless") && !p.Contains("ColdClientLoader") &&
+             !p.Contains("BIsDlcInstalled") && !p.Contains("BIsSubscribedApp") && !p.Contains("DLCVerify") &&
+             !p.Contains("DLC.txt") && !p.Contains("SteamAPI"),
+             "플랫폼 인증·DRM·DLC 우회 문구가 남아 있음");
         Need(!Regex.IsMatch(p, @"\{[A-Za-z_]+\}"), "치환 안 된 {변수}");
         Need(!p.Contains("ReaToolMods.") && !p.Contains("System.Collections"), "객체 ToString 노출");
 
@@ -170,18 +174,16 @@ internal static class PromptMatrixTests
         {
             Need(stepsPart.Contains($"{w}\\docs\\archive_manifest.md") && stepsPart.Contains($"{w}\\docs\\offline_map.md") &&
                  stepsPart.Contains($"{w}\\archive\\responses\\") && stepsPart.Contains("로컬 리플레이(목) 서버") &&
-                 stepsPart.Contains("로컬 우선 폴백") && stepsPart.Contains("단절 환경(오프라인) 실행 검증"),
+                 stepsPart.Contains("로컬 우선 폴백") && stepsPart.Contains("단절 환경(오프라인) 안정성 실행 검증"),
                  "아카이빙 · 보존 · 오프라인 모드 공통 지침 누락");
-            Need(stepsPart.Contains("개인 소유 어벤던웨어 보존 목적") &&
+            Need(stepsPart.Contains("인증·라이선스 무변경") &&
                  stepsPart.Contains("단순 `return true` 금지") &&
-                 stepsPart.Contains("시그니처, 고유 문자열 리터럴") &&
-                 stepsPart.Contains("5대 무결성 체크"),
-                 "개인 보존 서약 · 무한대기 방어 · 시그니처 앵커 · 5대 무결성 검증 누락");
+                 stepsPart.Contains("시그니처, 고유 문자열 리터럴"),
+                 "인증 무변경 선언 · 무한대기 방어 · 시그니처 앵커 누락");
             if (profile.Kind is TargetKind.UnityIl2Cpp or TargetKind.UnityMono)
                 Need(stepsPart.Contains("UnityWebRequest") && stepsPart.Contains("Addressables") &&
-                     stepsPart.Contains("SteamAPI") && stepsPart.Contains("BIsDlcInstalled") &&
-                     stepsPart.Contains("Goldberg") && stepsPart.Contains("IEnumerator"),
-                     "Unity PC: 보존·오프라인·Steam/DLC·코루틴 탐색/구현 키워드 누락");
+                     stepsPart.Contains("IEnumerator"),
+                     "Unity PC: 로컬 캐시 폴백·코루틴 탐색/구현 키워드 누락");
             if (profile.Kind == TargetKind.UnityApk)
                 Need(stepsPart.Contains("adb pull") && stepsPart.Contains("adb push") &&
                      stepsPart.Contains("/storage/emulated/0/Android/data/") && stepsPart.Contains("Interceptor.replace") &&
@@ -193,15 +195,14 @@ internal static class PromptMatrixTests
                      stepsPart.Contains("비행기 모드"),
                      "APK: Java.use HTTP 후킹·에셋 보존·비행기 모드 검증 안내 누락");
             if (profile.Kind == TargetKind.UnityApp)
-                Need(stepsPart.Contains("StreamingAssets/") && stepsPart.Contains("il2cpp_asm") && stepsPart.Contains("EndTime"),
-                     "Unity APP: 번들 리소스·오프라인 매핑·만료 분기 안내 누락");
+                Need(stepsPart.Contains("StreamingAssets/") && stepsPart.Contains("il2cpp_asm"),
+                     "Unity APP: 번들 리소스·오프라인 캐시 분기 안내 누락");
             if (profile.Kind == TargetKind.App)
                 Need(stepsPart.Contains("autoUpdater") && stepsPart.Contains("userData") && stepsPart.Contains("protocol.handle"),
                      "Electron APP: 원격 호출·로컬 핸들러·자동 업데이트 비활성화 안내 누락");
             if (profile.Kind is TargetKind.Exe or TargetKind.Dll)
-                Need(stepsPart.Contains("WinHTTP") && stepsPart.Contains("HttpClient") &&
-                     stepsPart.Contains("SteamAPI") && stepsPart.Contains("Goldberg"),
-                     "EXE/DLL: 네트워크·Steam/Goldberg·로컬 폴백 안내 누락");
+                Need(stepsPart.Contains("WinHTTP") && stepsPart.Contains("HttpClient"),
+                     "EXE/DLL: 네트워크·로컬 폴백 안내 누락");
         }
         return errs;
     }

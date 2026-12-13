@@ -73,21 +73,12 @@ public static partial class PromptBuilder
             if (d.UnityVersion != null) sb.AppendLine($"- Unity 버전: {d.UnityVersion}");
             if (d.Backend != null) sb.AppendLine($"- 스크립팅 백엔드: {d.Backend}");
             if (d.GameRoot != null) sb.AppendLine($"- 게임 루트: {d.GameRoot}");
-            if (d.HasSteamApi)
-            {
-                var steamLoc = d.SteamApiPath != null && d.GameRoot != null
-                    ? $" — {Path.GetRelativePath(d.GameRoot, d.SteamApiPath)}"
-                    : "";
-                var goldberg = d.HasGoldberg ? ", Goldberg 설정 있음" : "";
-                sb.AppendLine($"- Steam 연동: 감지됨{(d.SteamAppId != null ? $" (AppID: {d.SteamAppId})" : "")}{steamLoc}{goldberg}");
-            }
-            if (d.HasEos) sb.AppendLine("- EOS 연동: 감지됨 (EOSSDK)");
-            if (d.AntiCheat != null) sb.AppendLine($"- 보호/런처 모듈: {d.AntiCheat}");
+            if (d.SteamAppId != null) sb.AppendLine($"- Steam AppID: {d.SteamAppId}");
             if (d.ModLoaders.Count > 0) sb.AppendLine($"- 설치된 모드 로더: {string.Join(", ", d.ModLoaders)}");
             foreach (var w in d.Warnings) sb.AppendLine($"- ⚠️ {w}");
         }
         if (ctx.PreservationMode)
-            sb.AppendLine("- 보존 범위: 본인 정식 구매·소유 소프트웨어의 개인 PC/기기 전용 오프라인 보존 (외부 공유·재배포 금지)");
+            sb.AppendLine("- 작업 범위: 본인 소유 소프트웨어의 로컬 에셋·세이브 아카이빙 및 네트워크 장애 시 오프라인 캐시 폴백 (플랫폼 인증·라이선스·유료 DLC 소유권 검증 무변경, 외부 공유 금지)");
 
         sb.AppendLine();
     }
