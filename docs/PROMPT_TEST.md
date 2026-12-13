@@ -43,7 +43,7 @@ dotnet run --project tests/PromptTests
 
 모든 프롬프트에 공통으로 검사한 것:
 - 머리말 `# [타겟명]`, 대상 파일 · 작업 디렉터리 경로, 필수 섹션 6개 (`0. 작업 폴더 상태`, `사용할 도구`, `수행 지침`, `아카이빙 · 보존 · 오프라인 모드 지침`, `공통 규칙`, `최종 보고`)
-- 어떤 타겟에도 `## 시작 전 확인 (Unity 게임 가드레일)` 섹션, 공통 범위 규칙(로컬·싱글플레이...), 복호화 멈춤 지시, 안티치트/DRM/크랙/서버 검증 문구가 없음
+- 어떤 타겟에도 `## 시작 전 확인 (Unity 게임 가드레일)` 섹션, 공통 범위 규칙(로컬·싱글플레이...), 복호화 멈춤 지시, 안티치트/DRM/크랙/서버 검증 및 플랫폼 인증·DLC 우회 문구(`Goldberg`, `Steamless`, `ColdClientLoader`, `BIsDlcInstalled`, `DLCVerify`, `SteamAPI` 등)가 없음
 - 치환되지 않은 `{변수}`나 객체 이름(`ReaToolMods.…`)이 노출되지 않음
 - 타겟의 필요 도구가 "사용할 도구"에 모두 나오고, **단계에서 쓰는 도구는 반드시 필요 도구 목록에 있음** (경로 안내 누락 방지)
 - Unity PC 타겟은 `<게임…>` 자리표시자가 남지 않고, Unity APP은 덤프 명령에 실제 `.app` 경로가 들어감
@@ -55,8 +55,8 @@ dotnet run --project tests/PromptTests
 - Unity APK · APP: "REA는 PE만 열 수 있어" 안내가 있고(다른 타겟엔 없어야 함), REA로 네이티브 라이브러리를 열라는 지시(`REA MCP 도구(open_binary…`, `REA inspect_macho로`, `REA로 UnityFramework`)가 없고, `il2cpp_asm`이 덤프 산출물(`dump.cs` · `script.json`)을 가리킴. APP은 `il2cpp_asm --check-encryption` 명령이 있음
 - 개인 사용 안내: APK · Unity APK의 복제 APK 단계에 "개인 기기 전용 안내"와 작업을 멈추지 말라는 문구가 있고(다른 타겟엔 없어야 함), Unity 프리셋 4종의 공통 규칙에 공유 금지 안내가 있음(다른 타겟엔 없어야 함). 기기 전송을 "배포"로 표현하지 않음
 - APK · Unity APK: 원본과 서명이 다른 수정 APK를 덮어쓰지 말라는 경고(`INSTALL_FAILED_UPDATE_INCOMPATIBLE`)와 `.mod` 복제 패키지 안내가 있음. Unity APK는 Play 자동 업데이트 해제 경고, Frida Gadget `script` 모드(`libfrida-gadget.config.so` · `mod.js` · `frida-il2cpp-bridge`), OBB 복사 안내가 모두 포함됨
-- 보존 모드 (`PreservationMode: true`, UI 기본값 ON): `## 아카이빙 · 보존 · 오프라인 모드 구현` 섹션에 **개인 소유 어벤던웨어 보존 목적 · 외부 공유 금지 서약**, 원본 스냅샷(`archive_manifest.md`), `.acf` 버전 고정, 시그니처/문자열/Xref 앵커 기반 `offline_map.md`, `archive\responses\` 온라인 선(先) 녹화, **단순 `return true` 금지(`WaitUntil` 무한 대기 방어)**, 로컬 세이브 분리·업로드 단락, 5대 단절 환경 무결성 체크 및 타겟/엔진별(Unity, Unreal, Godot, GameMaker, RPG Maker, NW.js, Android, Electron) 보존 포인트를 포함
-- 내성·병목 검증 (`D.내성` 16항목): `SafeOpenRead` 잠금 파일 판별, 대용량 `PROGRESS.md` 역방향 64KB 버퍼링, Unreal UE5/UE4SS, Unity 하위 `Plugins\` `steam_api64.dll` + `appmanifest_*.acf` AppID 자동 추출 + Goldberg + `EOSSDK`, GameMaker/RPG Maker 판별, 동일 크기·타임스탬프 핫픽스의 `TargetSha256` 변경 감지, 쓰기 잠금 XAPK 리소스 분할팩 스킵·인메모리 검사, 보존 산출물(`archive\responses\`, `archive_manifest.md`, `offline_map.md`) 사전 인덱싱을 검증
+- 보존 모드 (`PreservationMode: true`, UI 기본값 OFF): `## 아카이빙 · 보존 · 오프라인 모드 구현` 섹션에 **로컬 아카이빙·오프라인 안정화 범위(인증·라이선스 무변경)**, 원본 스냅샷(`archive_manifest.md`), `.acf` 버전 고정, 시그니처/문자열/Xref 앵커 기반 `offline_map.md`, `archive\responses\` 정적 리소스 스냅샷, **단순 `return true` 금지(`WaitUntil` 무한 대기 방어)**, 로컬 세이브 분리·텔레메트리 단락, 단절 환경(오프라인) 안정성 실행 검증 및 타겟/엔진별(Unity, Unreal, Godot, GameMaker, RPG Maker, NW.js, Android, Electron) 로컬 캐시 폴백 포인트를 포함
+- 내성·병목 검증 (`D.내성` 16항목): `SafeOpenRead` 잠금 파일 판별, 대용량 `PROGRESS.md` 역방향 64KB 버퍼링, Unreal UE5/UE4SS, Unity 하위 `Plugins\` `steam_api64.dll` + `appmanifest_*.acf` AppID 자동 추출(프롬프트에는 인증 우회 문구 미포함 확인), GameMaker/RPG Maker 판별, 동일 크기·타임스탬프 핫픽스의 `TargetSha256` 변경 감지, 쓰기 잠금 XAPK 리소스 분할팩 스킵·인메모리 검사, 보존 산출물(`archive\responses\`, `archive_manifest.md`, `offline_map.md`) 사전 인덱싱을 검증
 
 ---
 

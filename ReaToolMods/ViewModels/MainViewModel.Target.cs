@@ -140,7 +140,7 @@ public partial class MainViewModel
     {
         RegeneratePrompt();
         StatusMessage = value
-            ? $"[{_profile.ShortName}] 아카이빙·오프라인 보존 모드 지침이 필수 목표로 포함되었습니다."
+            ? $"[{_profile.ShortName}] 로컬 아카이빙·오프라인 폴백 지침이 포함되었습니다."
             : $"[{_profile.ShortName}] 일반 분석·모딩 프롬프트로 전환되었습니다.";
     }
 
