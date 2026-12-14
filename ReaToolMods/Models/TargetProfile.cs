@@ -38,7 +38,9 @@ public static class TargetCatalog
     public static readonly IReadOnlyList<TargetProfile> All =
     [
         new(TargetKind.Exe, "EXE", "🖥️", "EXE (디컴파일 & 스켈레톤)", "-windows",
-            [".exe", ".dll", ".sys", ".so", ".dylib"], false,
+            [".exe", ".dll", ".sys", ".so", ".dylib", ".pak", ".pck", ".win", ".unx", ".awb",
+             ".bundle", ".unity3d", ".assets", ".luac", ".pyc", ".swf", ".wxapkg",
+             ".dds", ".glb", ".ktx", ".ktx2", ".bk2", ".opus", ".xma"], false,
             [ToolId.ReaCli, ToolId.PeSlice]),
         new(TargetKind.Dll, "DLL", "⚙️", "DLL (C# 디컴파일 & 빌드)", "-dotnet",
             [".dll", ".exe"], false,
@@ -47,14 +49,14 @@ public static class TargetCatalog
             [".apk", ".xapk", ".apks", ".aab"], false,
             [ToolId.Java, ToolId.Jadx, ToolId.Apktool, ToolId.Adb, ToolId.UberApkSigner]),
         new(TargetKind.App, "APP", "📦", "APP (ASAR 언팩 & 앱 실행)", "-electron",
-            [".asar", ".zip", ".exe"], false,
+            [".asar", ".zip", ".exe", ".wxapkg"], false,
             [ToolId.Node, ToolId.Asar]),
 
         new(TargetKind.UnityIl2Cpp, "Unity IL2CPP", "⚡", "IL2CPP (메타 덤프 & 후킹)", "-unity-il2cpp",
-            [".exe", ".dll", ".dat"], true,
+            [".exe", ".dll", ".dat", ".bundle", ".unity3d", ".assets"], true,
             [ToolId.Il2CppDumper, ToolId.Cpp2Il, ToolId.Ilspy, ToolId.DotnetSdk, ToolId.ReaCli, ToolId.PeSlice, ToolId.Il2CppAsm]),
         new(TargetKind.UnityMono, "Unity Mono", "🐵", "Mono (C# 디컴파일 & 모드)", "-unity-mono",
-            [".exe", ".dll"], true,
+            [".exe", ".dll", ".bundle", ".unity3d", ".assets"], true,
             [ToolId.Ilspy, ToolId.DotnetSdk]),
         new(TargetKind.UnityApk, "Unity APK", "📲", "Unity APK (녹스 · ADB)", "-unity-android",
             [".apk", ".xapk", ".apks", ".aab"], true,

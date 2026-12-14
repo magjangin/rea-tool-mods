@@ -38,7 +38,8 @@ public static partial class PromptBuilder
                    - 대상 PE가 10MB가 넘는 x64 Shipping 바이너리면 통째로 REA로 열지 말고, 핵심 함수 RVA를 찾아 조각 PE로 분석해줘:
                      `{Tool(ctx, ToolId.PeSlice)} --dll "{Target(ctx)}" --rva <함수 RVA> --out "{w}\slices\sub_<RVA>.dll"`
                    - REA(`procedure_pseudo_code`)로 의사코드를 확인해 FName, GWorld, GObjects 테이블 위치나 초기화 루틴을 '{w}\docs\analysis.md'에 정리해줘.
-                   - Paks 또는 IoStore(.utoc/.ucas) 컨테이너 내 주요 에셋(블루프린트, 테이블, 오디오, 맵) 구조를 파악해줘.
+                   - REA `inspect_artifact` / `extract_artifact`로 `Content\Paks\*.pak` 컨테이너의 인덱스·마운트 포인트·파일 목록을 직접 검사하고 필요한 에셋을 추출해줘 (IoStore `.utoc/.ucas` 컨테이너는 UE4SS·FModel 병행).
+                   - 주요 에셋(블루프린트, 테이블, 오디오, 맵) 구조를 '{w}\docs\analysis.md'에 정리해줘.
                 2. UE4SS (Unreal Engine Scripting System) 모드 스켈레톤 작성
                    - 언리얼 엔진 게임은 직접 바이너리를 패치하기보다 UE4SS(프록시: dwmapi.dll / dxgi.dll)를 통한 UObject / Blueprint 함수 훅이 가장 안전해.
                    - '{w}\mod'에 UE4SS 기반 모드 스켈레톤(Lua 스크립트 또는 C++ DLL)을 구성해줘:
@@ -55,7 +56,7 @@ public static partial class PromptBuilder
             return $"""
                 1. Godot PCK 리소스 언팩 및 GDScript 디컴파일
                    - 대상: `{Target(ctx)}`
-                   - GDRE tools 또는 gdsdecomp 도구로 exe 옆의 `*.pck` 리소스와 컴파일된 `.gdc` / `.gde` 스크립트를 '{w}\extracted_pck'에 복원해줘.
+                   - 먼저 REA `inspect_artifact` / `extract_artifact`로 `*.pck` 내부 파일 목록과 리소스 구조를 직접 검사·추출하고, 컴파일된 `.gdc` / `.gde` 스크립트 디컴파일은 GDRE tools 또는 gdsdecomp 도구로 '{w}\extracted_pck'에 복원해줘.
                 2. 게임 로직 분석 및 후킹 포인트 도출
                    - 메인 씬(`project.godot`의 `run/main_scene`), 플레이어 및 게임 매니저 스크립트를 파악해 '{w}\docs\analysis.md'에 정리해줘.
                 3. 모드 스켈레톤 및 오버라이드 검증
@@ -68,7 +69,7 @@ public static partial class PromptBuilder
             return $"""
                 1. GameMaker (`data.win` / `game.unx`) 리소스 및 GML 추출
                    - 대상: `{Target(ctx)}` (루트: `{d.GameRoot ?? "<게임 루트>"}`)
-                   - UndertaleModTool(CLI 또는 GUI)로 `data.win`의 스크립트(GML), 룸, 오브젝트, 오디오/스프라이트 인덱스를 '{w}\extracted_gml'에 내보내고 '{w}\docs\analysis.md'에 정리해줘.
+                   - 먼저 REA `inspect_artifact` / `extract_artifact`로 `data.win`의 IFF 청크(`GEN8`, `SCPT`, `CODE`, `OBJT`, `ROOM`, `AUDO`)를 빠르게 검사·추출하고, GML 디컴파일 및 편집은 UndertaleModTool(CLI 또는 GUI)로 '{w}\extracted_gml'에 내보내 '{w}\docs\analysis.md'에 정리해줘.
                    - 런타임 네이티브 모듈(Steam/네트워크 래퍼)이 10MB 이하이거나 특정 함수 RVA를 볼 때는 REA 또는 `pe_slice`로 병행 확인해줘:
                      `{Tool(ctx, ToolId.PeSlice)} --dll "{Target(ctx)}" --rva <함수 RVA> --out "{w}\slices\sub_<RVA>.dll"`
                 2. 후킹 및 패치 포인트 정리
@@ -102,12 +103,39 @@ public static partial class PromptBuilder
                 """;
         }
 
+        if (d?.Engine is "Lua" or "Python" or "Flash" or "Unity")
+        {
+            return $"""
+                1. {d.Engine} 게임 아티팩트/스크립트 구조 검사 및 추출
+                   - 대상: `{Target(ctx)}`
+                   - REA `inspect_artifact`로 헤더·포맷 메타데이터·내부 엔트리 목록을 먼저 확인하고, 필요 시 `extract_artifact`로 '{w}\extracted'에 추출해줘.
+                2. 로직 및 리소스 정리
+                   - 핵심 스크립트(바이트코드/태그) 또는 에셋 구조를 '{w}\docs\analysis.md'에 정리해줘.
+                """;
+        }
+
+        var ext = Path.GetExtension(Target(ctx)).ToLowerInvariant();
+        if (ext is ".dds" or ".glb" or ".ktx" or ".ktx2" or ".bk2" or ".opus" or ".xma" or ".awb")
+        {
+            return $"""
+                1. 게임 미디어/GPU 에셋 검사 및 추출
+                   - 대상: `{Target(ctx)}`
+                   - REA `inspect_artifact`로 포맷 헤더·해상도/코덱/트랙 목록을 확인하고, 추출 가능한 컨테이너면 `extract_artifact`로 '{w}\extracted'에 꺼내줘.
+                2. 메타데이터 정리
+                   - 확인된 에셋 스펙과 참조 경로를 '{w}\docs\analysis.md'에 기록해줘.
+                """;
+        }
+
+        var awbHint = d?.HasCriwareAwb == true
+            ? $"\n               - CriWare 오디오 아카이브(`.awb`)가 감지됨 — REA `inspect_artifact` / `extract_artifact`로 트랙 목록·암호화 여부 확인 및 추출 가능."
+            : "";
+
         return $"""
             1. 정적 분석 및 의사코드 덤프
                - REA(open_binary → binary_overview → list_procedures / procedure_pseudo_code)로 Import/Export, 문자열, 엔트리포인트를 정리해 '{w}\decompiled'에 저장해줘.
                - 대상이 10MB가 넘는 x64 PE면 통째로 열지 말고, Export 표 등에서 관심 함수의 RVA를 먼저 찾은 뒤 조각 PE로 열어줘:
                  `{Tool(ctx, ToolId.PeSlice)} --dll "{Target(ctx)}" --rva <함수 RVA> --out "{w}\slices\sub_<RVA>.dll"`
-               - 메인 엔트리포인트와 핵심 로직의 제어 흐름을 '{w}\docs\analysis.md'에 명세서로 정리해줘.
+               - 메인 엔트리포인트와 핵심 로직의 제어 흐름을 '{w}\docs\analysis.md'에 명세서로 정리해줘.{awbHint}
             2. 스켈레톤 복원 및 실행 테스트
                - 핵심 동작을 재현/테스트할 수 있는 C/C++ 또는 C# 스켈레톤 프로젝트를 '{w}\skeleton'에 만들어줘.
                - 빌드 후 실행해 결과를 검증하고 로그를 남겨줘.
@@ -164,11 +192,23 @@ public static partial class PromptBuilder
     private static string AppSteps(PromptContext ctx)
     {
         var w = ctx.WorkDir;
-        var asar = Matching(ctx)?.AsarPath ?? Target(ctx);
+        var d = Matching(ctx);
+        if (d?.Engine == "WeChatMiniGame")
+        {
+            return $"""
+                1. 위챗 미니게임 패키지(`.wxapkg`) 언팩
+                   - 대상: `{Target(ctx)}`
+                   - REA `inspect_artifact`로 패키지 내부 파일 목록을 확인하고 `extract_artifact`로 '{w}\extracted'에 풀어줘.
+                2. 구조 분석
+                   - `app-config.json`, `game.js` / `app-service.js`, 리소스 및 네트워크 호출을 '{w}\docs\analysis.md'에 정리해줘.
+                """;
+        }
+
+        var asar = d?.AsarPath ?? Target(ctx);
         return $"""
             1. ASAR 언팩
                `{Tool(ctx, ToolId.Asar)} extract "{asar}" "{w}\extracted"`
-               - 옆에 app.asar.unpacked 폴더가 있으면 '{w}\extracted'에 함께 복사해줘.
+               - 옆에 app.asar.unpacked 폴더가 있으면 '{w}\extracted'에 함께 복사해줘 (언팩 전후에 REA `inspect_artifact` / `extract_artifact`로 내부 구조를 바로 확인할 수도 있어).
             2. 구조 분석
                - main / preload / renderer 진입점, IPC 채널 목록, 사용 중인 네이티브 모듈을 '{w}\docs\analysis.md'에 정리해줘.
             3. 로컬 실행 검증
@@ -197,6 +237,7 @@ public static partial class PromptBuilder
                - Il2CppDumper가 실패하거나 메타데이터 버전을 지원하지 않으면 Cpp2IL로 재시도해줘 (DummyDll만 생성. 오류 시 Enter를 기다리니 입력을 닫고 실행 — bash `< /dev/null`, cmd `< NUL`):
                  `{Tool(ctx, ToolId.Cpp2Il)} --game-path "{root}" --exe-name "{exeName}" --skip-analysis --disable-registration-prompts --output-root "{w}\cpp2il_out"`
                - 게임 폴더에 BepInEx\interop 또는 MelonLoader\Il2CppAssemblies가 이미 있으면 그 어셈블리를 우선 사용해줘.
+               - `global-metadata.dat` 사전 구조 점검은 REA `inspect_il2cpp_metadata`, 게임 내 `UnityFS` 에셋 번들(`.bundle`, `.assets`, `data.unity3d`) 검사·추출은 REA `inspect_artifact` / `extract_artifact`를 활용할 수 있어.{(d?.HasCriwareAwb == true ? "\n               - CriWare 오디오 아카이브(`.awb`)가 감지됨 — REA `inspect_artifact` / `extract_artifact`로 트랙 목록·암호화 여부 확인 및 추출 가능." : "")}
             2. 시그니처 탐색
                `{Tool(ctx, ToolId.Ilspy)} -p -o "{w}\src_dummy" "{w}\il2cpp_dump\DummyDll\Assembly-CSharp.dll"`
                - DummyDll은 메서드 본문이 비어 있으므로 클래스/필드/메서드 시그니처와 RVA 주석만 참고해줘.
@@ -230,6 +271,7 @@ public static partial class PromptBuilder
                - Assembly-CSharp-firstpass.dll이 있으면 '{w}\src_firstpass'로 따로 디컴파일해줘.
             2. 구조 파악
                - MonoBehaviour 진입점(Awake/Start/Update), 매니저 싱글톤, 세이브/설정 로직을 '{w}\docs\analysis.md'에 정리해줘.
+               - 게임 내 `UnityFS` 에셋 번들(`.bundle`, `.assets`, `data.unity3d`)은 REA `inspect_artifact` / `extract_artifact`로 직접 검사·추출할 수 있어.{(d?.HasCriwareAwb == true ? "\n               - CriWare 오디오 아카이브(`.awb`)가 감지됨 — REA `inspect_artifact` / `extract_artifact`로 트랙 목록·암호화 여부 확인 및 추출 가능." : "")}
                - 후킹 후보 메서드를 '{w}\docs\hooks.md'에 표로 정리해줘.
             3. 모드 스켈레톤 (빌드 검증은 여기서)
                - 디컴파일한 src는 그대로 빌드되지 않는 경우가 많으니 읽기용으로만 쓰고, 빌드는 별도 모드 프로젝트로 검증해줘.

@@ -198,7 +198,7 @@ public static partial class PromptBuilder
             sb.AppendLine("- ⚠️ 이 PC(Windows)의 REA는 PE만 열 수 있어. libil2cpp.so(ELF) · UnityFramework · GameAssembly.dylib(Mach-O)는 REA `open_binary`로 열지 마 — 지원하지 않는 형식이라 실패만 해. " +
                           "함수 본문은 `il2cpp_asm`으로 봐줘 (dump.cs 오프셋으로 바로 읽어 호출 대상 · 문자열 · TypeInfo 이름을 주석으로 붙여 줘, 몇 초면 끝나).");
         else
-            sb.AppendLine("- REA MCP 도구(open_binary, binary_overview, procedure_pseudo_code 등)가 연결되어 있으면 정적 분석에 우선 사용해줘.");
+            sb.AppendLine("- REA MCP 도구(open_binary, binary_overview, procedure_pseudo_code, inspect_artifact, extract_artifact 등)가 연결되어 있으면 정적 분석 및 패키지(.pak/.pck/data.win/.awb/.asar/UnityFS) 검사·추출에 우선 사용해줘.");
         if (UsesSlicer(ctx))
         {
             sb.AppendLine("- ⚠️ 10MB가 넘는 PE(GameAssembly.dll 등)는 REA `open_binary`로 통째로 열지 마. Ghidra가 파일 전체를 자동 분석하느라 응답이 MCP 시간 제한을 넘겨 타임아웃이 나. " +

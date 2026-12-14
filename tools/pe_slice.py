@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-pe_slice — 큰 PE(x64/x86, GameAssembly.dll 등)에서 보고 싶은 함수가 쓰는 페이지만 담은 작은 PE를 만듭니다.
+pe_slice — 큰 x64 PE(GameAssembly.dll 등)에서 보고 싶은 함수가 쓰는 페이지만 담은 작은 PE를 만듭니다.
 
 REA의 Windows Ghidra는 PE만 받고, 열 때 파일 전체를 자동 분석합니다. 수십 MB짜리 GameAssembly.dll을
 통째로 열면 분석이 MCP 호출 시간 제한보다 길어 타임아웃이 납니다. 이 도구로 만든 조각 PE(수백 KB)는
@@ -20,6 +20,7 @@ REA의 Windows Ghidra는 PE만 받고, 열 때 파일 전체를 자동 분석합
 import argparse
 import bisect
 import json
+import mmap
 import os
 import re
 import struct
@@ -41,35 +42,59 @@ def die(msg):
 
 class Pe:
     def __init__(self, path):
-        self.blob = open(path, "rb").read()
+        self._file = None
+        self._mmap = None
+        if not os.path.isfile(path):
+            die(f"PE 파일이 없습니다: {path}")
+        size = os.path.getsize(path)
+        if size < 0x40:
+            die(f"PE 파일이 아닙니다: {path}")
+        self._file = open(path, "rb")
+        self._mmap = mmap.mmap(self._file.fileno(), 0, access=mmap.ACCESS_READ)
+        self.blob = self._mmap
         b = self.blob
         if b[:2] != b"MZ":
+            self.close()
             die(f"PE 파일이 아닙니다: {path}")
         pe = struct.unpack_from("<I", b, 0x3C)[0]
-        if b[pe:pe + 4] != b"PE\0\0":
+        if pe + 24 > size or b[pe:pe + 4] != b"PE\0\0":
+            self.close()
             die(f"PE 시그니처가 없습니다: {path}")
         machine, nsec = struct.unpack_from("<HH", b, pe + 4)
         optsz = struct.unpack_from("<H", b, pe + 20)[0]
         opt = pe + 24
-        magic = struct.unpack_from("<H", b, opt)[0]
-        if machine == 0x8664 and magic == 0x20B:
-            self.is64 = True
-            self.base = struct.unpack_from("<Q", b, opt + 24)[0]
-            ndirs_off, dirs_off = opt + 108, opt + 112
-        elif machine == 0x14C and magic == 0x10B:
-            self.is64 = False
-            self.base = struct.unpack_from("<I", b, opt + 28)[0]
-            ndirs_off, dirs_off = opt + 92, opt + 96
-        else:
-            die("x64(PE32+) 또는 x86(PE32) PE만 지원합니다.")
-        ndirs = struct.unpack_from("<I", b, ndirs_off)[0]
-        self.exc_rva, self.exc_size = struct.unpack_from("<II", b, dirs_off + 8 * 3) if ndirs > 3 else (0, 0)
+        if opt + optsz + nsec * 40 > size:
+            self.close()
+            die(f"PE 헤더가 손상되었거나 잘렸습니다: {path}")
+        if machine != 0x8664 or optsz < 112 or struct.unpack_from("<H", b, opt)[0] != 0x20B:
+            self.close()
+            die("x64 PE(PE32+)만 지원합니다. 32비트 바이너리는 크기가 작으면 REA로 통째로 열어 주세요.")
+        self.base = struct.unpack_from("<Q", b, opt + 24)[0]
+        ndirs = struct.unpack_from("<I", b, opt + 108)[0]
+        self.exc_rva, self.exc_size = struct.unpack_from("<II", b, opt + 112 + 8 * 3) if ndirs > 3 else (0, 0)
         self.secs = []
         s = opt + optsz
         for i in range(nsec):
             name, vs, va, rs, rp, _, _, _, _, ch = struct.unpack_from("<8sIIIIIIHHI", b, s + i * 40)
             self.secs.append(dict(name=name.rstrip(b"\0"), va=va, vs=vs, rs=rs, rp=rp, ch=ch))
         self._load_pdata()
+
+    def close(self):
+        if getattr(self, "_mmap", None) is not None:
+            self._mmap.close()
+            self._mmap = None
+        if getattr(self, "_file", None) is not None:
+            self._file.close()
+            self._file = None
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        self.close()
+
+    def __del__(self):
+        self.close()
 
     def sec_of(self, rva):
         for s in self.secs:
@@ -160,7 +185,8 @@ class Names:
             return
         if not os.path.isfile(script_json):
             die(f"script.json이 없습니다: {script_json} (Il2CppDumper 덤프를 먼저 만들어 주세요)")
-        d = json.load(open(script_json, encoding="utf-8"))
+        with open(script_json, encoding="utf-8") as f:
+            d = json.load(f)
         for x in d.get("ScriptMethod", []):
             self.methods.setdefault(x["Address"], x["Name"])
             self.by_name.setdefault(x["Name"], []).append(x["Address"])
@@ -169,6 +195,7 @@ class Names:
         for key in ("ScriptMetadata", "ScriptMetadataMethod"):
             for x in d.get(key, []):
                 self.data.setdefault(x["Address"], (ghidra_name(x["Name"]), x["Name"]))
+        del d
         self.method_addrs = sorted(self.methods)
         self.data_addrs = sorted(self.data)
 
@@ -198,7 +225,7 @@ class Names:
 def collect_refs(pe, ranges, known_starts):
     calls, datas = set(), set()
     try:
-        from capstone import Cs, CS_ARCH_X86, CS_MODE_64, CS_MODE_32
+        from capstone import Cs, CS_ARCH_X86, CS_MODE_64
         from capstone.x86 import X86_OP_IMM, X86_OP_MEM, X86_REG_RIP
     except ImportError:
         # capstone이 없으면 E8/E9 rel32 중 알려진 함수 시작을 가리키는 것만 호출로 봄 (데이터 이름은 없음)
@@ -212,23 +239,15 @@ def collect_refs(pe, ranges, known_starts):
                         calls.add(t)
         return calls, datas, False
 
-    md = Cs(CS_ARCH_X86, CS_MODE_64 if pe.is64 else CS_MODE_32)
+    md = Cs(CS_ARCH_X86, CS_MODE_64)
     md.detail = True
     for start, end in ranges:
         for ins in md.disasm(pe.read(start, end - start), start):
             for op in ins.operands:
                 if op.type == X86_OP_IMM and ins.mnemonic in ("call", "jmp") and not (start <= op.imm < end):
                     calls.add(op.imm)
-                elif op.type == X86_OP_MEM:
-                    if pe.is64:
-                        if op.mem.base == X86_REG_RIP:
-                            datas.add(ins.address + ins.size + op.mem.disp)
-                    else:
-                        # x86엔 RIP가 없음: 절대주소 모드([disp]만, base/index 없음)는 코드에 VA가 그대로 박혀있음
-                        if op.mem.base == 0 and op.mem.index == 0 and op.mem.disp:
-                            rva = op.mem.disp - pe.base
-                            if 0 < rva < 0x7FFFFFFF:
-                                datas.add(rva)
+                elif op.type == X86_OP_MEM and op.mem.base == X86_REG_RIP:
+                    datas.add(ins.address + ins.size + op.mem.disp)
     return calls, datas, True
 
 
@@ -272,8 +291,7 @@ def write_pe(path, pe, ranges, exports):
     sections.append(dict(name=b".edata", va=edata_va, vs=len(ed), raw=bytes(ed), ch=0x40000040))
 
     nsec = len(sections)
-    opt_size = 0xF0 if pe.is64 else 0xE0
-    size_headers = (0x40 + 4 + 20 + opt_size + 40 * nsec + FALIGN - 1) & ~(FALIGN - 1)
+    size_headers = (0x40 + 4 + 20 + 0xF0 + 40 * nsec + FALIGN - 1) & ~(FALIGN - 1)
     if size_headers > sections[0]["va"]:
         die("섹션이 너무 많습니다. 대상 함수를 줄여 주세요.")
     fo = size_headers
@@ -287,32 +305,22 @@ def write_pe(path, pe, ranges, exports):
     out[0:2] = b"MZ"
     struct.pack_into("<I", out, 0x3C, 0x40)
     out[0x40:0x44] = b"PE\0\0"
-    machine = 0x8664 if pe.is64 else 0x14C
-    characteristics = 0x2022 if pe.is64 else 0x2102   # DLL | EXECUTABLE_IMAGE | (x64: LARGE_ADDRESS_AWARE / x86: 32BIT_MACHINE)
-    struct.pack_into("<HHIIIHH", out, 0x44, machine, nsec, 0, 0, 0, opt_size, characteristics)
+    struct.pack_into("<HHIIIHH", out, 0x44, 0x8664, nsec, 0, 0, 0, 0xF0, 0x2022)   # x64 · DLL
     o = 0x58
-    if pe.is64:
-        struct.pack_into("<HBBIIIII", out, o, 0x20B, 14, 0, 0, 0, 0, 0, 0)
-        struct.pack_into("<Q", out, o + 24, pe.base)
-        struct.pack_into("<IIHHHHHHIIIIHH", out, o + 32, PAGE, FALIGN, 6, 0, 0, 0, 6, 0, 0,
-                         size_image, size_headers, 0, 2, 0)
-        struct.pack_into("<QQQQII", out, o + 72, 0x100000, 0x1000, 0x100000, 0x1000, 0, 16)
-        struct.pack_into("<II", out, o + 112, edata_va, len(ed))     # export directory
-    else:
-        struct.pack_into("<HBBIIIII", out, o, 0x10B, 14, 0, 0, 0, 0, 0, 0)
-        struct.pack_into("<I", out, o + 24, 0)                        # BaseOfData (안 씀)
-        struct.pack_into("<I", out, o + 28, pe.base)
-        struct.pack_into("<IIHHHHHHIIIIHH", out, o + 32, PAGE, FALIGN, 6, 0, 0, 0, 6, 0, 0,
-                         size_image, size_headers, 0, 2, 0)
-        struct.pack_into("<IIIIII", out, o + 72, 0x100000, 0x1000, 0x100000, 0x1000, 0, 16)
-        struct.pack_into("<II", out, o + 96, edata_va, len(ed))      # export directory
-    so = o + opt_size
+    struct.pack_into("<HBBIIIII", out, o, 0x20B, 14, 0, 0, 0, 0, 0, 0)
+    struct.pack_into("<Q", out, o + 24, pe.base)
+    struct.pack_into("<IIHHHHHHIIIIHH", out, o + 32, PAGE, FALIGN, 6, 0, 0, 0, 6, 0, 0,
+                     size_image, size_headers, 0, 2, 0)
+    struct.pack_into("<QQQQII", out, o + 72, 0x100000, 0x1000, 0x100000, 0x1000, 0, 16)
+    struct.pack_into("<II", out, o + 112, edata_va, len(ed))     # export directory
+    so = o + 0xF0
     for i, s in enumerate(sections):
         struct.pack_into("<8sIIIIIIHHI", out, so + 40 * i, s["name"], s["vs"], s["va"],
                          s["rs"], s["rp"], 0, 0, 0, 0, s["ch"])
         out[s["rp"]:s["rp"] + len(s["raw"])] = s["raw"]
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
-    open(path, "wb").write(out)
+    with open(path, "wb") as f:
+        f.write(out)
     return len(out), nsec
 
 
@@ -355,103 +363,104 @@ def main():
     if (a.classes or a.methods) and not a.script_json:
         die("--class / --method 는 --script-json 이 필요합니다.")
 
-    pe = Pe(a.dll)
-    names = Names(a.script_json)
-    known_starts = sorted(set(pe.pdata_begins) | set(names.methods))
+    with Pe(a.dll) as pe:
+        names = Names(a.script_json)
+        known_starts = sorted(set(pe.pdata_begins) | set(names.methods))
 
-    targets = {}                                   # rva -> name
-    for cls in a.classes:
-        for rva, nm in names.find_class(cls):
-            targets.setdefault(rva, nm)
-    for m in a.methods:
-        for rva, nm in names.find_methods(m):
-            targets.setdefault(rva, nm)
-    explicit_end = {}
-    for r in a.rvas:
-        start, end = parse_rva(r)
-        targets.setdefault(start, names.methods.get(start, f"sub_{start:X}"))
-        if end:
-            explicit_end[start] = end
-    targets = {r: n for r, n in targets.items() if r > 0 and pe.is_exec(r)}
-    if not targets:
-        die("코드 섹션 안에 있는 대상 함수가 없습니다 (RVA가 -1이거나 코드가 아닌 주소).")
-    if len(targets) > a.max_functions:
-        die(f"대상 함수가 {len(targets)}개로 너무 많습니다 (최대 {a.max_functions}). --method로 좁히거나 --max-functions를 올려 주세요.")
+        targets = {}                                   # rva -> name
+        for cls in a.classes:
+            for rva, nm in names.find_class(cls):
+                targets.setdefault(rva, nm)
+        for m in a.methods:
+            for rva, nm in names.find_methods(m):
+                targets.setdefault(rva, nm)
+        explicit_end = {}
+        for r in a.rvas:
+            start, end = parse_rva(r)
+            targets.setdefault(start, names.methods.get(start, f"sub_{start:X}"))
+            if end:
+                explicit_end[start] = end
+        targets = {r: n for r, n in targets.items() if r > 0 and pe.is_exec(r)}
+        if not targets:
+            die("코드 섹션 안에 있는 대상 함수가 없습니다 (RVA가 -1이거나 코드가 아닌 주소).")
+        if len(targets) > a.max_functions:
+            die(f"대상 함수가 {len(targets)}개로 너무 많습니다 (최대 {a.max_functions}). --method로 좁히거나 --max-functions를 올려 주세요.")
 
-    funcs = []
-    for rva in sorted(targets):
-        end = explicit_end.get(rva) or pe.func_end(rva, known_starts)
-        funcs.append((rva, end, targets[rva]))
+        funcs = []
+        for rva in sorted(targets):
+            end = explicit_end.get(rva) or pe.func_end(rva, known_starts)
+            funcs.append((rva, end, targets[rva]))
 
-    calls, datas, precise = collect_refs(pe, [(s, e) for s, e, _ in funcs], known_starts)
-    calls = {t for t in calls if pe.is_exec(t)}
-    datas = {t for t in datas if pe.sec_of(t) is not None}
+        calls, datas, precise = collect_refs(pe, [(s, e) for s, e, _ in funcs], known_starts)
+        calls = {t for t in calls if pe.is_exec(t)}
+        datas = {t for t in datas if pe.sec_of(t) is not None}
 
-    ranges = [(s & ~(PAGE - 1), (e + PAGE - 1) & ~(PAGE - 1)) for s, e, _ in funcs]
-    for t in calls:
-        end = min(pe.func_end(t, known_starts), t + CALLEE_BYTES)
-        ranges.append((t & ~(PAGE - 1), (end + PAGE - 1) & ~(PAGE - 1)))
-    ranges += [(t & ~(PAGE - 1), (t & ~(PAGE - 1)) + PAGE) for t in datas]
-    gap = 0
-    merged = merge(ranges, pe, gap)
-    while len(merged) > MAX_SECTIONS:
-        gap = max(gap * 2, PAGE)
+        ranges = [(s & ~(PAGE - 1), (e + PAGE - 1) & ~(PAGE - 1)) for s, e, _ in funcs]
+        for t in calls:
+            end = min(pe.func_end(t, known_starts), t + CALLEE_BYTES)
+            ranges.append((t & ~(PAGE - 1), (end + PAGE - 1) & ~(PAGE - 1)))
+        ranges += [(t & ~(PAGE - 1), (t & ~(PAGE - 1)) + PAGE) for t in datas]
+        gap = 0
         merged = merge(ranges, pe, gap)
+        while len(merged) > MAX_SECTIONS:
+            gap = max(gap * 2, PAGE)
+            merged = merge(ranges, pe, gap)
 
-    # 이름: 대상 함수 → 매핑된 코드 범위 안의 메서드 이름 전부 → 대상 함수가 읽는 데이터(문자열 · 메타데이터)
-    exports, used = {}, set()
+        # 이름: 대상 함수 → 매핑된 코드 범위 안의 메서드 이름 전부 → 대상 함수가 읽는 데이터(문자열 · 메타데이터)
+        exports, used = {}, set()
 
-    def add(rva, nm):
-        if rva in exports:
-            return
-        base, k = nm, 2
-        while nm in used:
-            nm = f"{base}_{k}"
-            k += 1
-        exports[rva] = nm
-        used.add(nm)
+        def add(rva, nm):
+            if rva in exports:
+                return
+            base, k = nm, 2
+            while nm in used:
+                nm = f"{base}_{k}"
+                k += 1
+            exports[rva] = nm
+            used.add(nm)
 
-    for s, _, nm in funcs:
-        add(s, ghidra_name(nm))
-    method_addrs = getattr(names, "method_addrs", [])
-    for lo, hi in merged:
-        i = bisect.bisect_left(method_addrs, lo)
-        while i < len(method_addrs) and method_addrs[i] < hi:
-            add(method_addrs[i], ghidra_name(names.methods[method_addrs[i]]))
-            i += 1
-    for r in sorted(datas):
-        if r in names.data:
-            add(r, names.data[r][0])
+        for s, _, nm in funcs:
+            add(s, ghidra_name(nm))
+        method_addrs = getattr(names, "method_addrs", [])
+        for lo, hi in merged:
+            i = bisect.bisect_left(method_addrs, lo)
+            while i < len(method_addrs) and method_addrs[i] < hi:
+                add(method_addrs[i], ghidra_name(names.methods[method_addrs[i]]))
+                i += 1
+        for r in sorted(datas):
+            if r in names.data:
+                add(r, names.data[r][0])
 
-    size, nsec = write_pe(a.out, pe, merged, exports)
+        size, nsec = write_pe(a.out, pe, merged, exports)
 
-    out_abs = os.path.abspath(a.out)
-    unnamed_calls = sorted(t for t in calls if t not in exports)
-    report = {
-        "source": os.path.abspath(a.dll),
-        "image_base": f"{pe.base:#x}",
-        "functions": [{"va": f"{pe.base + s:#x}", "rva": f"{s:#x}", "size": f"{e - s:#x}", "name": nm} for s, e, nm in funcs],
-        "unnamed_call_targets": [f"{pe.base + t:#x}" for t in unnamed_calls],
-        "names": {f"{pe.base + r:#x}": nm for r, nm in sorted(exports.items())},
-        "data_values": {f"{pe.base + r:#x}": names.data[r][1] for r in sorted(exports) if r in names.data},
-    }
-    json.dump(report, open(a.out + ".names.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+        out_abs = os.path.abspath(a.out)
+        unnamed_calls = sorted(t for t in calls if t not in exports)
+        report = {
+            "source": os.path.abspath(a.dll),
+            "image_base": f"{pe.base:#x}",
+            "functions": [{"va": f"{pe.base + s:#x}", "rva": f"{s:#x}", "size": f"{e - s:#x}", "name": nm} for s, e, nm in funcs],
+            "unnamed_call_targets": [f"{pe.base + t:#x}" for t in unnamed_calls],
+            "names": {f"{pe.base + r:#x}": nm for r, nm in sorted(exports.items())},
+            "data_values": {f"{pe.base + r:#x}": names.data[r][1] for r in sorted(exports) if r in names.data},
+        }
+        with open(a.out + ".names.json", "w", encoding="utf-8") as f:
+            json.dump(report, f, ensure_ascii=False, indent=1)
 
-    print(f"조각 PE: {out_abs}  ({size:,} 바이트, 섹션 {nsec}개, 이름 {len(exports)}개)")
-    if not precise:
-        print("  ※ capstone이 없어 호출 대상만 대략 찾았습니다(문자열·메타데이터 이름 없음). pip install capstone 권장.")
-    print(f"대상 함수 {len(funcs)}개:")
-    for s, e, nm in funcs[:40]:
-        print(f"  {pe.base + s:#x}  {nm}  ({e - s:#x} 바이트)")
-    if len(funcs) > 40:
-        print(f"  … 외 {len(funcs) - 40}개 (전체는 names.json)")
-    if unnamed_calls:
-        print(f"이름 없는 호출 대상 {len(unnamed_calls)}개 (il2cpp 런타임 등): " +
-              ", ".join(f"{pe.base + t:#x}" for t in unnamed_calls[:12]) + (" …" if len(unnamed_calls) > 12 else ""))
-    print("REA 다음 단계:")
-    print(f'  1) open_binary {json.dumps({"path": out_abs}, ensure_ascii=False)}')
-    print(f'  2) procedure_pseudo_code {{"procedure": "{pe.base + funcs[0][0]:#x}"}}   ← 위 함수 VA마다')
-    print(f"이름 목록: {out_abs}.names.json")
+        print(f"조각 PE: {out_abs}  ({size:,} 바이트, 섹션 {nsec}개, 이름 {len(exports)}개)")
+        if not precise:
+            print("  ※ capstone이 없어 호출 대상만 대략 찾았습니다(문자열·메타데이터 이름 없음). pip install capstone 권장.")
+        print(f"대상 함수 {len(funcs)}개:")
+        for s, e, nm in funcs[:40]:
+            print(f"  {pe.base + s:#x}  {nm}  ({e - s:#x} 바이트)")
+        if len(funcs) > 40:
+            print(f"  … 외 {len(funcs) - 40}개 (전체는 names.json)")
+        if unnamed_calls:
+            print(f"이름 없는 호출 대상 {len(unnamed_calls)}개 (il2cpp 런타임 등): " +
+                  ", ".join(f"{pe.base + t:#x}" for t in unnamed_calls[:12]) + (" …" if len(unnamed_calls) > 12 else ""))
+        print("REA 다음 단계:")
+        print(f'  1) open_binary {json.dumps({"path": out_abs}, ensure_ascii=False)}')
+        print(f'  2) procedure_pseudo_code {{"procedure": "{pe.base + funcs[0][0]:#x}"}}   ← 위 함수 VA마다')
+        print(f"이름 목록: {out_abs}.names.json")
 
 
 if __name__ == "__main__":
