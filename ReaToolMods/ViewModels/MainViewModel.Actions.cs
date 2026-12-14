@@ -21,10 +21,12 @@ public partial class MainViewModel
         try
         {
             var results = await EnvironmentChecker.RunAsync(_detection);
+            var tools = await Task.Run(ToolLocator.LocateAll);
             await RunOnUiAsync(() =>
             {
+                _cachedTools = tools;
                 EnvironmentChecks.Clear();
-                foreach (var r in results) EnvironmentChecks.Add(r);
+                EnvironmentChecks.AddRange(results);
 
                 UpdateEnvironmentSummary();
                 RegeneratePrompt(onlyIfUnmodified: true); // 새로 설치된 도구 경로 반영
@@ -50,7 +52,12 @@ public partial class MainViewModel
         var warn = EnvironmentChecks.Count(c => c.Status == CheckStatus.Warning);
         var missing = EnvironmentChecks.Count(c => c.Status == CheckStatus.Missing);
 
-        var tools = ToolLocator.LocateAll();
+        var tools = _cachedTools;
+        if (tools is null)
+        {
+            EnvironmentSummary = $"✅ {ok}  ⚠️ {warn}  ❌ {missing}";
+            return;
+        }
         var missingForTarget = _profile.RequiredTools
             .Select(id => tools.TryGetValue(id, out var t) ? t : null)
             .Where(t => t is { Found: false })
@@ -151,7 +158,11 @@ public partial class MainViewModel
         try
         {
             StatusMessage = await AgentLauncher.SendAsync(app, PromptText, WorkDirPath, CleanPath(TargetFilePath), _profile.Kind, _detection, IncludePreservationMode);
-            WorkspaceSummary = DescribeWorkspace(WorkspaceInspector.Inspect(WorkDirPath, CleanPath(TargetFilePath)));
+            var workDir = WorkDirPath;
+            var target = CleanPath(TargetFilePath);
+            var ws = await Task.Run(() => WorkspaceInspector.Inspect(workDir, target));
+            _lastWorkspaceState = ws;
+            WorkspaceSummary = DescribeWorkspace(ws);
         }
         catch (Exception ex)
         {
