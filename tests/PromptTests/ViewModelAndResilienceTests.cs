@@ -210,7 +210,7 @@ internal static class ViewModelAndResilienceTests
 
         // 8. MainViewModel 버전 표기 어셈블리 동기화 검증
         ctx.Check("D.내성", "MainViewModel AppVersion/Title 어셈블리 버전 동기화",
-            vm.AppVersion == "v1.10.0" && vm.Title.Contains("v1.10.0"),
+            vm.AppVersion == "v1.11.0" && vm.Title.Contains("v1.11.0"),
             $"AppVersion={vm.AppVersion}, Title={vm.Title}");
 
         // 9. Win32 창 검색 빈/미존재 키워드 안전성 및 EnvironmentChecker 예외 방어
@@ -369,5 +369,76 @@ internal static class ViewModelAndResilienceTests
             presArtifacts.HasOfflineMap && presArtifacts.HasSteamSettingsBackup &&
             presWsPrompt.Contains("응답 스냅샷 2개") && presWsPrompt.Contains("steam_settings 백업"),
             $"Snapshots={presArtifacts.ResponseSnapshotCount}");
+
+        // 17. rea-hwa 신규 아티팩트(.pak/.pck/data.win/.awb) 직접 판별 · 확장자 허용 · 프롬프트 지침 반영
+        var artDir = Path.Combine(ctx.Fx, "ReaHwaArtifacts");
+        Directory.CreateDirectory(artDir);
+        var pakFile = Path.Combine(artDir, "Game-Windows.pak");
+        var pckFile = Path.Combine(artDir, "Game.pck");
+        var winFile = Path.Combine(artDir, "data.win");
+        var awbFile = Path.Combine(artDir, "bgm.awb");
+        File.WriteAllBytes(pakFile, [0]);
+        File.WriteAllBytes(pckFile, [0]);
+        File.WriteAllBytes(winFile, [0]);
+        File.WriteAllBytes(awbFile, [0]);
+
+        var exeProfile = TargetCatalog.Get(TargetKind.Exe);
+        var pakDetect = TargetDetector.Detect(pakFile);
+        var pckDetect = TargetDetector.Detect(pckFile);
+        var winDetect = TargetDetector.Detect(winFile);
+        var awbDetect = TargetDetector.Detect(awbFile);
+        var awbPrompt = PromptBuilder.Build(new PromptContext(
+            exeProfile, awbFile, Path.Combine(ctx.Work, "AwbWork"), awbDetect, WorkspaceState.Missing, ctx.Tools, PreservationMode: true));
+        var pakPrompt = PromptBuilder.Build(new PromptContext(
+            exeProfile, pakFile, Path.Combine(ctx.Work, "PakWork"), pakDetect, WorkspaceState.Missing, ctx.Tools));
+
+        ctx.Check("D.내성", "rea-hwa 신규 아티팩트(.pak/.pck/data.win/.awb) 판별 및 inspect_artifact 지침",
+            TargetDetector.Validate(exeProfile, pakFile, pakDetect).Count == 0 &&
+            pakDetect.Engine == "UnrealEngine" && pckDetect.Engine == "Godot" &&
+            winDetect.Engine == "GameMaker" && awbDetect.HasCriwareAwb &&
+            pakPrompt.Contains("inspect_artifact") && awbPrompt.Contains("CriWare"),
+            $"pak={pakDetect.Engine}, pck={pckDetect.Engine}, win={winDetect.Engine}, awb={awbDetect.HasCriwareAwb}");
+
+        // 18. 1번 게임·스크립트·에셋 확장자(.bundle/.luac/.pyc/.swf/.wxapkg/.dds/.bk2) 및 Godot C# 판별
+        var bundleFile = Path.Combine(artDir, "level0.bundle");
+        var luacFile = Path.Combine(artDir, "main.luac");
+        var pycFile = Path.Combine(artDir, "script.pyc");
+        var swfFile = Path.Combine(artDir, "game.swf");
+        var wxFile = Path.Combine(artDir, "mini.wxapkg");
+        var ddsFile = Path.Combine(artDir, "tex.dds");
+        var bk2File = Path.Combine(artDir, "intro.bk2");
+        foreach (var f in new[] { bundleFile, luacFile, pycFile, swfFile, wxFile, ddsFile, bk2File })
+            File.WriteAllBytes(f, [0]);
+
+        var godotCsharpDir = Path.Combine(artDir, "GodotCSharp");
+        Directory.CreateDirectory(godotCsharpDir);
+        var godotExe = Path.Combine(godotCsharpDir, "Shmup.exe");
+        TestContext.Copy(ctx.NativeExe, godotExe);
+        File.WriteAllBytes(Path.Combine(godotCsharpDir, "Shmup.pck"), [0]);
+        File.WriteAllBytes(Path.Combine(godotCsharpDir, "GodotSharp.dll"), [0]);
+
+        var bundleDetect = TargetDetector.Detect(bundleFile);
+        var luacDetect = TargetDetector.Detect(luacFile);
+        var pycDetect = TargetDetector.Detect(pycFile);
+        var swfDetect = TargetDetector.Detect(swfFile);
+        var wxDetect = TargetDetector.Detect(wxFile);
+        var ddsDetect = TargetDetector.Detect(ddsFile);
+        var bk2Detect = TargetDetector.Detect(bk2File);
+        var godotDetect = TargetDetector.Detect(godotExe);
+        var wxPrompt = PromptBuilder.Build(new PromptContext(
+            TargetCatalog.Get(TargetKind.App), wxFile, Path.Combine(ctx.Work, "WxWork"), wxDetect, WorkspaceState.Missing, ctx.Tools));
+        var ddsPrompt = PromptBuilder.Build(new PromptContext(
+            exeProfile, ddsFile, Path.Combine(ctx.Work, "DdsWork"), ddsDetect, WorkspaceState.Missing, ctx.Tools));
+
+        ctx.Check("D.내성", "게임·스크립트·에셋 확장자(.bundle/.luac/.pyc/.swf/.wxapkg/.dds/.bk2) 및 Godot C# 판별",
+            TargetDetector.Validate(exeProfile, bundleFile, bundleDetect).Count == 0 &&
+            TargetDetector.Validate(exeProfile, ddsFile, ddsDetect).Count == 0 &&
+            bundleDetect.Engine == "Unity" && luacDetect.Engine == "Lua" &&
+            pycDetect.Engine == "Python" && swfDetect.Engine == "Flash" &&
+            wxDetect.Kind == TargetKind.App && wxDetect.Engine == "WeChatMiniGame" &&
+            wxPrompt.Contains("extract_artifact") && ddsPrompt.Contains("inspect_artifact") &&
+            bk2Detect.Kind == TargetKind.Exe &&
+            godotDetect.Engine == "Godot" && godotDetect.Evidence.Any(e => e.Contains("GodotSharp.dll")),
+            $"bundle={bundleDetect.Engine}, luac={luacDetect.Engine}, wx={wxDetect.Engine}, godot={godotDetect.Evidence.Count}");
     }
 }

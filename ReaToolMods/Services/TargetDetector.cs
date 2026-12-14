@@ -86,6 +86,61 @@ public static partial class TargetDetector
                 case ".exe":
                     DetectExe(path, r);
                     break;
+                case ".win" or ".unx":
+                    if (!InspectGameMakerWindows(Path.GetDirectoryName(path)!, r))
+                    {
+                        r.Kind = TargetKind.Exe;
+                        r.Engine = "GameMaker";
+                        r.GameRoot = Path.GetDirectoryName(path);
+                        r.Evidence.Add($"GameMaker 데이터 아카이브 ({Path.GetFileName(path)}) — REA inspect_artifact / extract_artifact로 직접 검사 가능");
+                    }
+                    InspectSteamAndProtections(Path.GetDirectoryName(path)!, r);
+                    break;
+                case ".pck":
+                    if (!InspectGodotWindows(Path.GetDirectoryName(path)!, path, r))
+                    {
+                        r.Kind = TargetKind.Exe;
+                        r.Engine = "Godot";
+                        r.GameRoot = Path.GetDirectoryName(path);
+                        r.Evidence.Add($"Godot PCK 아카이브 ({Path.GetFileName(path)}) — REA inspect_artifact / extract_artifact로 직접 검사·추출 가능");
+                    }
+                    InspectSteamAndProtections(Path.GetDirectoryName(path)!, r);
+                    break;
+                case ".pak":
+                    if (!InspectUnrealWindows(Path.GetDirectoryName(path)!, path, r))
+                    {
+                        r.Kind = TargetKind.Exe;
+                        r.Engine = "UnrealEngine";
+                        r.GameRoot = Path.GetDirectoryName(path);
+                        r.Evidence.Add($"Unreal Engine Pak 아카이브 ({Path.GetFileName(path)}) — REA inspect_artifact / extract_artifact로 직접 검사·추출 가능");
+                    }
+                    InspectSteamAndProtections(Path.GetDirectoryName(path)!, r);
+                    break;
+                case ".awb":
+                    r.Kind = TargetKind.Exe;
+                    r.HasCriwareAwb = true;
+                    r.GameRoot = Path.GetDirectoryName(path);
+                    r.Evidence.Add($"CriWare AWB (AFS2) 오디오 아카이브 ({Path.GetFileName(path)}) — REA inspect_artifact / extract_artifact로 직접 검사·추출 가능");
+                    InspectSteamAndProtections(Path.GetDirectoryName(path)!, r);
+                    break;
+                case ".bundle" or ".unity3d" or ".assets":
+                    DetectUnityAssetFile(path, r);
+                    break;
+                case ".luac":
+                    SetArtifact(r, path, TargetKind.Exe, "Lua", "Lua 바이트코드 (.luac) — REA inspect_artifact / extract_artifact로 청크·함수 구조 검사 가능");
+                    break;
+                case ".pyc":
+                    SetArtifact(r, path, TargetKind.Exe, "Python", "Python 바이트코드 (.pyc) — REA inspect_artifact로 코드 객체·상수 검사 가능");
+                    break;
+                case ".swf":
+                    SetArtifact(r, path, TargetKind.Exe, "Flash", "Flash SWF 아카이브 (.swf) — REA inspect_artifact / extract_artifact로 태그·리소스 추출 가능");
+                    break;
+                case ".wxapkg":
+                    SetArtifact(r, path, TargetKind.App, "WeChatMiniGame", "위챗 미니게임 패키지 (.wxapkg) — REA inspect_artifact / extract_artifact로 언팩 가능");
+                    break;
+                case ".dds" or ".glb" or ".ktx" or ".ktx2" or ".bk2" or ".opus" or ".xma":
+                    SetArtifact(r, path, TargetKind.Exe, null, $"게임 GPU/미디어 에셋 ({ext}) — REA inspect_artifact / extract_artifact로 헤더·메타데이터 직접 검사 가능");
+                    break;
                 default:
                     r.Evidence.Add($"알 수 없는 확장자({ext}) — 네이티브 바이너리로 간주");
                     break;
@@ -235,4 +290,32 @@ public static partial class TargetDetector
 
     private static string MetadataEvidence(int? version) =>
         version is { } v ? $"global-metadata.dat (v{v})" : "global-metadata.dat (비표준 헤더)";
+
+    private static void SetArtifact(DetectionResult r, string path, TargetKind kind, string? engine, string evidence)
+    {
+        var dir = Path.GetDirectoryName(path)!;
+        r.Kind = kind;
+        r.Engine = engine;
+        r.GameRoot = dir;
+        r.Evidence.Add(evidence);
+        InspectSteamAndProtections(dir, r);
+    }
+
+    private static void DetectUnityAssetFile(string path, DetectionResult r)
+    {
+        var cur = new DirectoryInfo(Path.GetDirectoryName(path)!);
+        for (int i = 0; i < 4 && cur != null; i++)
+        {
+            if (cur.Name.EndsWith("_Data", StringComparison.OrdinalIgnoreCase) && cur.Parent != null &&
+                InspectUnityWindows(cur.Parent.FullName, cur.FullName, r))
+            {
+                InspectSteamAndProtections(cur.Parent.FullName, r);
+                return;
+            }
+            cur = cur.Parent;
+        }
+
+        SetArtifact(r, path, TargetKind.Exe, "Unity",
+            $"UnityFS 에셋 번들 ({Path.GetFileName(path)}) — REA inspect_artifact / extract_artifact로 직접 검사·추출 가능");
+    }
 }

@@ -212,7 +212,9 @@ public static partial class TargetDetector
                 r.Kind = TargetKind.Exe;
                 r.Engine = "Godot";
                 r.GameRoot = dir;
-                r.Evidence.Add($"Godot 엔진 게임 ({Path.GetFileName(pck)} 발견) — GDRE 도구 또는 gdsdecomp로 스크립트 복원 가능");
+                r.Evidence.Add($"Godot 엔진 게임 ({Path.GetFileName(pck)} 발견) — REA inspect_artifact / extract_artifact 또는 GDRE/gdsdecomp로 복원 가능");
+                if (HasAnyFileRecursive(dir, ["GodotSharp.dll"], maxDepth: 3))
+                    r.Evidence.Add("Godot .NET/C# 빌드 (GodotSharp.dll) — ilspycmd로 게임 어셈블리 디컴파일 가능");
                 return true;
             }
         }
@@ -235,7 +237,7 @@ public static partial class TargetDetector
             r.Kind = TargetKind.Exe;
             r.Engine = "GameMaker";
             r.GameRoot = dir;
-            r.Evidence.Add($"GameMaker 엔진 게임 ({dataFile} 발견) — UndertaleModTool로 GML/에셋 분석 가능");
+            r.Evidence.Add($"GameMaker 엔진 게임 ({dataFile} 발견) — REA inspect_artifact / extract_artifact 또는 UndertaleModTool로 GML/에셋 분석 가능");
             return true;
         }
         catch (Exception ex) { Debug.WriteLine($"[TargetDetector] GameMaker 검사 실패: {ex.Message}"); }
@@ -345,6 +347,12 @@ public static partial class TargetDetector
             {
                 r.HasEos = true;
                 r.Evidence.Add("Epic Online Services (EOSSDK) 런타임 감지됨");
+            }
+
+            if (HasAnyFileRecursive(root, ["*.awb"], maxDepth: 4))
+            {
+                r.HasCriwareAwb = true;
+                r.Evidence.Add("CriWare 오디오 아카이브(.awb) 감지 — REA inspect_artifact / extract_artifact로 직접 검사·추출 가능");
             }
 
             // 보호/런처 모듈 검사 (프롬프트 금지어 회피를 위해 중립적 기술 명칭 사용)

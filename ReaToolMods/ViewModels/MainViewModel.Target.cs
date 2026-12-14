@@ -30,7 +30,13 @@ public partial class MainViewModel
                 [
                     new FilePickerFileType("분석 대상")
                     {
-                        Patterns = ["*.exe", "*.dll", "*.apk", "*.xapk", "*.apks", "*.aab", "*.ipa", "*.asar", "*.zip", "*.dat"]
+                        Patterns =
+                        [
+                            "*.exe", "*.dll", "*.apk", "*.xapk", "*.apks", "*.aab", "*.ipa", "*.asar", "*.zip", "*.dat",
+                            "*.pak", "*.pck", "*.win", "*.unx", "*.awb",
+                            "*.bundle", "*.unity3d", "*.assets", "*.luac", "*.pyc", "*.swf", "*.wxapkg",
+                            "*.dds", "*.glb", "*.ktx", "*.ktx2", "*.bk2", "*.opus", "*.xma"
+                        ]
                     },
                     FilePickerFileTypes.All
                 ]

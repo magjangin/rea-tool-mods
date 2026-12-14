@@ -42,6 +42,8 @@ public static partial class PromptBuilder
         sb.AppendLine($"5. **타겟별 로컬 아카이빙·오프라인 폴백 포인트 ({ctx.Profile.ShortName})**");
         foreach (var line in TargetPreservationHints(ctx))
             sb.AppendLine($"   - {line}");
+        if (d?.HasCriwareAwb == true)
+            sb.AppendLine($"   - **CriWare 오디오 아카이브(.awb) 보존**: 감지된 `.awb` 파일은 REA `inspect_artifact` / `extract_artifact`로 트랙 인덱스·암호화 여부를 확인해 '{w}\\archive\\'에 사본과 함께 인덱스를 보관해줘.");
         sb.AppendLine();
     }
 
@@ -85,9 +87,9 @@ public static partial class PromptBuilder
     {
         var engineSpecific = d?.Engine switch
         {
-            "UnrealEngine" => "엔진별(Unreal Engine): `UE4SS` Lua/C++ 훅 및 `~mods` 비파괴 마운트 방식으로 로컬 에셋·커스텀 리소스 폴백과 세이브 백업 경로를 구성해줘.",
-            "Godot" => "엔진별(Godot): 원본 `.pck`를 보존한 채 Override `.pck` 우선순위로 로컬 리소스·공지 폴백 스크립트를 연결하고 `user://` 세이브 경로 백업을 정리해줘.",
-            "GameMaker" => "엔진별(GameMaker): `data.win` 원본을 아카이빙한 뒤 UndertaleModTool로 `http_get` 등 원격 공지·캐시 호출과 로컬 세이브 입출력 스크립트를 정리해줘.",
+            "UnrealEngine" => "엔진별(Unreal Engine): REA `inspect_artifact` / `extract_artifact`로 `.pak` 인덱스를 백업·검증하고, `UE4SS` Lua/C++ 훅 및 `~mods` 비파괴 마운트 방식으로 로컬 에셋·커스텀 리소스 폴백과 세이브 백업 경로를 구성해줘.",
+            "Godot" => "엔진별(Godot): 원본 `.pck`를 보존(REA `inspect_artifact`로 구조·목록 백업)한 채 Override `.pck` 우선순위로 로컬 리소스·공지 폴백 스크립트를 연결하고 `user://` 세이브 경로 백업을 정리해줘.",
+            "GameMaker" => "엔진별(GameMaker): `data.win` 원본을 아카이빙한 뒤 REA `inspect_artifact`와 UndertaleModTool로 `http_get` 등 원격 공지·캐시 호출과 로컬 세이브 입출력 스크립트를 정리해줘.",
             "RPGMaker" => "엔진별(RPG Maker): `www/js/plugins.js`(또는 `js/plugins.js`)에 비파괴 로컬 폴백 플러그인을 추가하고 `save/` 폴더 백업 및 리소스 아카이빙을 정리해줘.",
             "NW.js" => "엔진별(NW.js): `package.nw` 내부 JS/JSON의 원격 캐시 호출과 `nw.App.dataPath` 세이브 백업 경로를 분석해 로컬 스텁/폴백으로 연결해줘.",
             _ => null

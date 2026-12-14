@@ -51,6 +51,9 @@ public sealed class DetectionResult
     /// <summary>감지된 보호/런처 모듈 (EAC, BattlEye 등)</summary>
     public string? AntiCheat { get; set; }
 
+    /// <summary>CriWare 오디오 아카이브(.awb) 감지 여부</summary>
+    public bool HasCriwareAwb { get; set; }
+
     public string? AsarPath { get; set; }
     public bool IsSplitPackage { get; set; }
     public List<string> Abis { get; } = [];
