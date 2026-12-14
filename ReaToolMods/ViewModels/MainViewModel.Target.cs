@@ -114,13 +114,30 @@ public partial class MainViewModel
     partial void OnTargetFilePathChanged(string value)
     {
         if (_settingTarget) return;
+        _ = DebounceLoadTargetAsync(value);
+    }
 
-        // 직접 입력/붙여넣기한 경로가 실제 파일이면 바로 판별
-        var path = CleanPath(value);
-        if (File.Exists(path) || (path.EndsWith(".app", StringComparison.OrdinalIgnoreCase) && Directory.Exists(path)))
+    private async Task DebounceLoadTargetAsync(string value)
+    {
+        _targetDebounceCts?.Cancel();
+        _targetDebounceCts?.Dispose();
+        var cts = new System.Threading.CancellationTokenSource();
+        _targetDebounceCts = cts;
+
+        try
         {
-            _ = LoadTargetSafeAsync(path);
+            await Task.Delay(200, cts.Token);
+            var path = CleanPath(value);
+            if (string.IsNullOrEmpty(path)) return;
+
+            var exists = await Task.Run(
+                () => File.Exists(path) || (path.EndsWith(".app", StringComparison.OrdinalIgnoreCase) && Directory.Exists(path)),
+                cts.Token);
+
+            if (exists && !cts.IsCancellationRequested)
+                await LoadTargetSafeAsync(path);
         }
+        catch (OperationCanceledException) { }
     }
 
     private async Task LoadTargetSafeAsync(string path)
@@ -139,7 +156,23 @@ public partial class MainViewModel
     {
         if (_settingWorkDir) return;
         _workDirPinned = true;
-        RegeneratePrompt();
+        _ = DebounceRegeneratePromptAsync();
+    }
+
+    private async Task DebounceRegeneratePromptAsync()
+    {
+        _workDirDebounceCts?.Cancel();
+        _workDirDebounceCts?.Dispose();
+        var cts = new System.Threading.CancellationTokenSource();
+        _workDirDebounceCts = cts;
+
+        try
+        {
+            await Task.Delay(200, cts.Token);
+            if (!cts.IsCancellationRequested)
+                await RegeneratePromptAsync();
+        }
+        catch (OperationCanceledException) { }
     }
 
     partial void OnIncludePreservationModeChanged(bool value)
@@ -180,7 +213,7 @@ public partial class MainViewModel
         SelectTarget(TargetCatalog.Get(preferredKind ?? detection.Kind));
         ReplaceGameChecks(detection);
 
-        var ws = _lastWorkspaceState ?? WorkspaceInspector.Inspect(WorkDirPath, path);
+        var ws = _lastWorkspaceState ?? await Task.Run(() => WorkspaceInspector.Inspect(WorkDirPath, path));
         StatusMessage = ws.HasContent
             ? $"♻️ [{kindName}] 판별 완료 — 기존 작업 폴더를 찾았습니다. 이어서 진행하는 프롬프트를 만들었습니다: {WorkDirPath}"
             : $"[{kindName}] 판별 완료 — 작업 폴더: {WorkDirPath}";
@@ -215,14 +248,35 @@ public partial class MainViewModel
     /// <param name="onlyIfUnmodified">true면 사용자가 프롬프트를 직접 고친 경우 덮어쓰지 않음</param>
     private void RegeneratePrompt(bool onlyIfUnmodified = false)
     {
+        _ = RegeneratePromptAsync(onlyIfUnmodified);
+    }
+
+    private async Task RegeneratePromptAsync(bool onlyIfUnmodified = false)
+    {
+        var version = ++_promptVersion;
+        var profile = _profile;
         var target = CleanPath(TargetFilePath);
-        var ws = WorkspaceInspector.Inspect(WorkDirPath, target);
+        var workDir = WorkDirPath;
+        var detection = _detection;
+        var includePreservation = IncludePreservationMode;
+        var toolsSnapshot = _cachedTools;
+
+        var (ws, tools) = await Task.Run(() =>
+        {
+            var inspected = WorkspaceInspector.Inspect(workDir, target);
+            var t = toolsSnapshot ?? ToolLocator.LocateAll();
+            return (inspected, t);
+        });
+
+        if (version != _promptVersion) return;
+
+        _cachedTools ??= tools;
         _lastWorkspaceState = ws;
         WorkspaceSummary = DescribeWorkspace(ws);
 
         if (onlyIfUnmodified && PromptText != _lastGeneratedPrompt) return;
 
-        var ctx = new PromptContext(_profile, target, WorkDirPath, _detection, ws, ToolLocator.LocateAll(), IncludePreservationMode);
+        var ctx = new PromptContext(profile, target, workDir, detection, ws, tools, includePreservation);
         PromptText = _lastGeneratedPrompt = PromptBuilder.Build(ctx);
     }
 

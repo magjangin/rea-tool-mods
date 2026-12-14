@@ -7,6 +7,8 @@ using System.Linq;
 using System.Reflection;
 using System.Threading.Tasks;
 using Avalonia;
+using System.Threading;
+using Avalonia.Collections;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Threading;
@@ -26,6 +28,10 @@ public partial class MainViewModel : ViewModelBase
     private TargetProfile _profile = TargetCatalog.Get(TargetKind.Exe);
     private DetectionResult? _detection;
     private WorkspaceState? _lastWorkspaceState;
+    private IReadOnlyDictionary<ToolId, ToolLocation>? _cachedTools;
+    private CancellationTokenSource? _targetDebounceCts;
+    private CancellationTokenSource? _workDirDebounceCts;
+    private int _promptVersion;
     private int _detectVersion;
     private string _lastGeneratedPrompt = "";
 
@@ -93,7 +99,7 @@ public partial class MainViewModel : ViewModelBase
 
     public IReadOnlyList<TargetButtonViewModel> GeneralTargets { get; }
     public IReadOnlyList<TargetButtonViewModel> UnityTargets { get; }
-    public ObservableCollection<EnvironmentCheck> EnvironmentChecks { get; } = [];
+    public AvaloniaList<EnvironmentCheck> EnvironmentChecks { get; } = [];
 
     public MainViewModel()
     {
