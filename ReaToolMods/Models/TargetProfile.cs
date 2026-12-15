@@ -38,7 +38,7 @@ public static class TargetCatalog
     public static readonly IReadOnlyList<TargetProfile> All =
     [
         new(TargetKind.Exe, "EXE", "🖥️", "EXE (디컴파일 & 스켈레톤)", "-windows",
-            [".exe", ".dll", ".sys", ".so", ".dylib", ".pak", ".pck", ".win", ".unx", ".awb",
+            [".exe", ".dll", ".sys", ".so", ".dylib", ".pak", ".pck", ".win", ".unx", ".awb", ".acb", ".cpk", ".usm",
              ".bundle", ".unity3d", ".assets", ".luac", ".pyc", ".swf", ".wxapkg",
              ".dds", ".glb", ".ktx", ".ktx2", ".bk2", ".opus", ".xma"], false,
             [ToolId.ReaCli, ToolId.PeSlice]),

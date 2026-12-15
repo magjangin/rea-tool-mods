@@ -33,7 +33,7 @@ public partial class MainViewModel
                         Patterns =
                         [
                             "*.exe", "*.dll", "*.apk", "*.xapk", "*.apks", "*.aab", "*.ipa", "*.asar", "*.zip", "*.dat",
-                            "*.pak", "*.pck", "*.win", "*.unx", "*.awb",
+                            "*.pak", "*.pck", "*.win", "*.unx", "*.awb", "*.acb", "*.cpk", "*.usm",
                             "*.bundle", "*.unity3d", "*.assets", "*.luac", "*.pyc", "*.swf", "*.wxapkg",
                             "*.dds", "*.glb", "*.ktx", "*.ktx2", "*.bk2", "*.opus", "*.xma"
                         ]
@@ -175,6 +175,13 @@ public partial class MainViewModel
         catch (OperationCanceledException) { }
     }
 
+    partial void OnPromptTextChanged(string value)
+    {
+        if (_settingPrompt) return;
+        ++_promptVersion;
+        _workDirDebounceCts?.Cancel();
+    }
+
     partial void OnIncludePreservationModeChanged(bool value)
     {
         RegeneratePrompt();
@@ -277,7 +284,15 @@ public partial class MainViewModel
         if (onlyIfUnmodified && PromptText != _lastGeneratedPrompt) return;
 
         var ctx = new PromptContext(profile, target, workDir, detection, ws, tools, includePreservation);
-        PromptText = _lastGeneratedPrompt = PromptBuilder.Build(ctx);
+        _settingPrompt = true;
+        try
+        {
+            PromptText = _lastGeneratedPrompt = PromptBuilder.Build(ctx);
+        }
+        finally
+        {
+            _settingPrompt = false;
+        }
     }
 
     private void RefreshValidation()
