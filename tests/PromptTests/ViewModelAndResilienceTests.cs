@@ -36,7 +36,9 @@ internal static class ViewModelAndResilienceTests
 
         var resumeDir = Path.Combine(ctx.Work, "UnityIl2Cpp-resume");
         vm.UnityTargets[0].SelectCommand.Execute(null);
+        await TestContext.Until(() => vm.PromptText.Length > 0, 20);
         vm.WorkDirPath = resumeDir;   // 사용자가 직접 입력
+        await TestContext.Until(() => vm.PromptText.Contains("**기존 작업에 이어서**") && vm.WorkspaceSummary.Contains("기존 작업 폴더"), 20);
         ctx.Check("C.VM", "작업 폴더 직접 입력 → 이어하기 프롬프트", vm.PromptText.Contains("**기존 작업에 이어서**") && vm.WorkspaceSummary.Contains("기존 작업 폴더"), vm.WorkspaceSummary);
         vm.GeneralTargets[0].SelectCommand.Execute(null);  // EXE 버튼
         ctx.Check("C.VM", "직접 고른 작업 폴더는 타겟을 바꿔도 유지", vm.WorkDirPath == resumeDir, vm.WorkDirPath);
@@ -45,13 +47,16 @@ internal static class ViewModelAndResilienceTests
         await vm.CheckEnvironmentAsync();
         ctx.Check("C.VM", "환경 재점검이 사용자가 고친 프롬프트를 덮어쓰지 않음", vm.PromptText == "사용자가 직접 고친 프롬프트", "");
         vm.RegeneratePromptManually();
+        await TestContext.Until(() => vm.PromptText.StartsWith("# [EXE]"), 20);
         ctx.Check("C.VM", "🔄 다시 생성은 덮어씀", vm.PromptText.StartsWith("# [EXE]"), "");
 
         ctx.Check("C.VM", "기본값: 로컬 아카이빙·오프라인 폴백 모드 OFF", !vm.IncludePreservationMode && !vm.PromptText.Contains("## 아카이빙 · 보존 · 오프라인 모드 구현"), "");
         vm.IncludePreservationMode = true;
+        await TestContext.Until(() => vm.PromptText.Contains("+ 아카이빙·오프라인 보존 모드 요청") && vm.PromptText.Contains("## 아카이빙 · 보존 · 오프라인 모드 구현"), 20);
         ctx.Check("C.VM", "보존 모드 토글 ON → 필수 목표·섹션 즉시 반영",
             vm.PromptText.Contains("+ 아카이빙·오프라인 보존 모드 요청") && vm.PromptText.Contains("## 아카이빙 · 보존 · 오프라인 모드 구현"), "");
         vm.IncludePreservationMode = false;
+        await TestContext.Until(() => !vm.PromptText.Contains("+ 아카이빙·오프라인 보존 모드 요청") && !vm.PromptText.Contains("## 아카이빙 · 보존 · 오프라인 모드 구현"), 20);
         ctx.Check("C.VM", "보존 모드 토글 OFF → 일반 프롬프트 복귀",
             !vm.PromptText.Contains("+ 아카이빙·오프라인 보존 모드 요청") && !vm.PromptText.Contains("## 아카이빙 · 보존 · 오프라인 모드 구현"), "");
 
@@ -210,7 +215,7 @@ internal static class ViewModelAndResilienceTests
 
         // 8. MainViewModel 버전 표기 어셈블리 동기화 검증
         ctx.Check("D.내성", "MainViewModel AppVersion/Title 어셈블리 버전 동기화",
-            vm.AppVersion == "v1.11.0" && vm.Title.Contains("v1.11.0"),
+            vm.AppVersion == "v1.12.0" && vm.Title.Contains("v1.12.0"),
             $"AppVersion={vm.AppVersion}, Title={vm.Title}");
 
         // 9. Win32 창 검색 빈/미존재 키워드 안전성 및 EnvironmentChecker 예외 방어
@@ -392,12 +397,26 @@ internal static class ViewModelAndResilienceTests
         var pakPrompt = PromptBuilder.Build(new PromptContext(
             exeProfile, pakFile, Path.Combine(ctx.Work, "PakWork"), pakDetect, WorkspaceState.Missing, ctx.Tools));
 
-        ctx.Check("D.내성", "rea-hwa 신규 아티팩트(.pak/.pck/data.win/.awb) 판별 및 inspect_artifact 지침",
+        var acbFile = Path.Combine(artDir, "bgm.acb");
+        var cpkFile = Path.Combine(artDir, "data.cpk");
+        var usmFile = Path.Combine(artDir, "op.usm");
+        File.WriteAllBytes(acbFile, [0]);
+        File.WriteAllBytes(cpkFile, [0]);
+        File.WriteAllBytes(usmFile, [0]);
+        var acbDetect = TargetDetector.Detect(acbFile);
+        var cpkDetect = TargetDetector.Detect(cpkFile);
+        var usmDetect = TargetDetector.Detect(usmFile);
+        var acbPrompt = PromptBuilder.Build(new PromptContext(
+            exeProfile, acbFile, Path.Combine(ctx.Work, "AcbWork"), acbDetect, WorkspaceState.Missing, ctx.Tools));
+
+        ctx.Check("D.내성", "rea-hwa 신규 아티팩트(.pak/.pck/data.win/.awb/.acb/.cpk/.usm) 판별 및 inspect_artifact 지침",
             TargetDetector.Validate(exeProfile, pakFile, pakDetect).Count == 0 &&
+            TargetDetector.Validate(exeProfile, acbFile, acbDetect).Count == 0 &&
             pakDetect.Engine == "UnrealEngine" && pckDetect.Engine == "Godot" &&
             winDetect.Engine == "GameMaker" && awbDetect.HasCriwareAwb &&
-            pakPrompt.Contains("inspect_artifact") && awbPrompt.Contains("CriWare"),
-            $"pak={pakDetect.Engine}, pck={pckDetect.Engine}, win={winDetect.Engine}, awb={awbDetect.HasCriwareAwb}");
+            acbDetect.Engine == "CriWare" && cpkDetect.Engine == "CriWare" && usmDetect.Engine == "CriWare" &&
+            pakPrompt.Contains("inspect_artifact") && awbPrompt.Contains("CriWare") && acbPrompt.Contains("memory.awb"),
+            $"pak={pakDetect.Engine}, pck={pckDetect.Engine}, win={winDetect.Engine}, cri={acbDetect.Engine}/{cpkDetect.Engine}/{usmDetect.Engine}");
 
         // 18. 1번 게임·스크립트·에셋 확장자(.bundle/.luac/.pyc/.swf/.wxapkg/.dds/.bk2) 및 Godot C# 판별
         var bundleFile = Path.Combine(artDir, "level0.bundle");

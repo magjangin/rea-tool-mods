@@ -119,8 +119,33 @@ public static partial class TargetDetector
                 case ".awb":
                     r.Kind = TargetKind.Exe;
                     r.HasCriwareAwb = true;
+                    r.Engine = "CriWare";
                     r.GameRoot = Path.GetDirectoryName(path);
-                    r.Evidence.Add($"CriWare AWB (AFS2) 오디오 아카이브 ({Path.GetFileName(path)}) — REA inspect_artifact / extract_artifact로 직접 검사·추출 가능");
+                    r.Evidence.Add($"CriWare AWB (AFS2) 오디오 아카이브 ({Path.GetFileName(path)}) — REA inspect_artifact / extract_artifact로 코덱(HCA/ADX/WAV/OGG)·암호화 여부 확인 및 추출 가능");
+                    InspectSteamAndProtections(Path.GetDirectoryName(path)!, r);
+                    break;
+                case ".acb":
+                    r.Kind = TargetKind.Exe;
+                    r.HasCriwareAwb = true;
+                    r.Engine = "CriWare";
+                    r.GameRoot = Path.GetDirectoryName(path);
+                    r.Evidence.Add($"CriWare ACB (@UTF) 큐/사운드뱅크 ({Path.GetFileName(path)}) — REA inspect_artifact / extract_artifact로 큐·파형 메타데이터 및 내장 memory.awb 추출 가능");
+                    InspectSteamAndProtections(Path.GetDirectoryName(path)!, r);
+                    break;
+                case ".cpk":
+                    r.Kind = TargetKind.Exe;
+                    r.HasCriwareAwb = true;
+                    r.Engine = "CriWare";
+                    r.GameRoot = Path.GetDirectoryName(path);
+                    r.Evidence.Add($"CriWare CPK 패키지 ({Path.GetFileName(path)}) — REA inspect_artifact / extract_artifact로 @UTF TOC 검사 및 무압축 멤버 추출 가능");
+                    InspectSteamAndProtections(Path.GetDirectoryName(path)!, r);
+                    break;
+                case ".usm":
+                    r.Kind = TargetKind.Exe;
+                    r.HasCriwareAwb = true;
+                    r.Engine = "CriWare";
+                    r.GameRoot = Path.GetDirectoryName(path);
+                    r.Evidence.Add($"CriWare Sofdec2 USM 무비 ({Path.GetFileName(path)}) — REA inspect_artifact / extract_artifact로 CRID/@SFV/@SFA 메타데이터 및 비디오·오디오·알파 청크 추출 가능");
                     InspectSteamAndProtections(Path.GetDirectoryName(path)!, r);
                     break;
                 case ".bundle" or ".unity3d" or ".assets":

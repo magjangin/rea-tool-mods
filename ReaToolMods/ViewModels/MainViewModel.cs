@@ -40,6 +40,7 @@ public partial class MainViewModel : ViewModelBase
     // 코드에서 경로를 바꾸는 중인지 (사용자 입력과 구분)
     private bool _settingWorkDir;
     private bool _settingTarget;
+    private bool _settingPrompt;
 
     /// <summary>작업 폴더 상위 경로 (H 드라이브가 없으면 %USERPROFILE%\source\repos)</summary>
     public static string ReposRoot { get; } =

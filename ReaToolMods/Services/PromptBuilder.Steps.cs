@@ -103,7 +103,38 @@ public static partial class PromptBuilder
                 """;
         }
 
-        if (d?.Engine is "Lua" or "Python" or "Flash" or "Unity")
+        if (d?.Engine == "Flash")
+        {
+            return $"""
+                1. Flash SWF (`.swf`) 태그·스크립트·에셋 검사 및 추출
+                   - 대상: `{Target(ctx)}`
+                   - REA `inspect_artifact`로 버전·해상도·FPS·프레임 수·ActionScript 버전(`action_script_3`)·태그 분포를 확인해줘.
+                   - `extract_artifact`를 호출해 `{w}\extracted`에 내부 리소스를 직접 추출해줘:
+                     - `scripts/`: `DoAction` / `DoInitAction` (AS2 바이트코드) 및 `DoABC` (AS3 ABC 바이트코드)
+                     - `sounds/`: `DefineSound` (`.mp3` / `.snd`)
+                     - `images/`: `DefineBits*` (`.jpg` / `.png` / `.gif` / `.lossless.bin`)
+                     - `binary-data/`: `DefineBinaryData` (내장 바이너리 또는 중첩 `.swf`)
+                2. 로직 및 에셋 분석
+                   - 추출된 ActionScript·사운드·이미지 구조를 `{w}\docs\analysis.md`에 정리해줘.
+                """;
+        }
+
+        if (d?.Engine == "CriWare")
+        {
+            return $"""
+                1. CriWare 미디어/오디오 컨테이너(`.awb`/`.acb`/`.cpk`/`.usm`) 검사 및 추출
+                   - 대상: `{Target(ctx)}`
+                   - REA `inspect_artifact` / `extract_artifact`로 `{w}\extracted`에 검사·추출해줘:
+                     - `.awb` (`criware-awb`): `AFS2` 트랙 목록과 각 웨이브의 코덱(`hca`/`adx`/`wav`/`ogg`), `sample_rate`, `channels`, 암호화(`subkey`/`cipher_type`) 여부 자동 판별
+                     - `.acb` (`criware-acb`): `@UTF` 큐/파형 개수, `encode_types`, 내장 `memory.awb` 자동 추출
+                     - `.cpk` (`criware-cpk`): `@UTF` TOC 목록 및 무압축 멤버 추출 (암호화/`CRILAYLA` 압축 여부 확인)
+                     - `.usm` (`criware-usm`): Sofdec2 `CRID` / `@SFV` / `@SFA` / `@ALP` 해상도·코덱 메타데이터 및 청크 추출
+                2. OGG/WAV 교체·주입 전략 정리
+                   - `cipher_type == 0` / `subkey == 0`인 비암호화 HCA/ADX 슬롯은 오디오 변환 후 정적 패치 가능 여부를, 변환 없이 `.ogg`/`.wav`를 직접 재생하려면 `CriAtomExPlayer` 후킹 지점을 `{w}\docs\analysis.md`에 정리해줘.
+                """;
+        }
+
+        if (d?.Engine is "Lua" or "Python" or "Unity")
         {
             return $"""
                 1. {d.Engine} 게임 아티팩트/스크립트 구조 검사 및 추출
@@ -115,7 +146,7 @@ public static partial class PromptBuilder
         }
 
         var ext = Path.GetExtension(Target(ctx)).ToLowerInvariant();
-        if (ext is ".dds" or ".glb" or ".ktx" or ".ktx2" or ".bk2" or ".opus" or ".xma" or ".awb")
+        if (ext is ".dds" or ".glb" or ".ktx" or ".ktx2" or ".bk2" or ".opus" or ".xma" or ".awb" or ".acb" or ".cpk" or ".usm")
         {
             return $"""
                 1. 게임 미디어/GPU 에셋 검사 및 추출
@@ -127,13 +158,13 @@ public static partial class PromptBuilder
         }
 
         var awbHint = d?.HasCriwareAwb == true
-            ? $"\n               - CriWare 오디오 아카이브(`.awb`)가 감지됨 — REA `inspect_artifact` / `extract_artifact`로 트랙 목록·암호화 여부 확인 및 추출 가능."
+            ? $"\n               - CriWare 미디어/오디오 아카이브(`.awb`/`.acb`/`.cpk`/`.usm`)가 감지됨 — REA `inspect_artifact` / `extract_artifact`로 코덱(HCA/ADX/WAV/OGG)·암호화 여부·내장 `memory.awb` 확인 및 추출 가능."
             : "";
 
         return $"""
             1. 정적 분석 및 의사코드 덤프
                - REA(open_binary → binary_overview → list_procedures / procedure_pseudo_code)로 Import/Export, 문자열, 엔트리포인트를 정리해 '{w}\decompiled'에 저장해줘.
-               - 대상이 10MB가 넘는 x64 PE면 통째로 열지 말고, Export 표 등에서 관심 함수의 RVA를 먼저 찾은 뒤 조각 PE로 열어줘:
+               - 대상이 10MB가 넘는 x64 PE면 통째로 열지 말고, Export 표 등에서 관심 함수의 RVA를 먼저 찾은 뒤 조각 PE로 열어줘 (또는 `REA_GHIDRA_ANALYSIS_MODE=seed-only` + `REA_GHIDRA_SEED_FILE`로 시드 전용 고속 임포트):
                  `{Tool(ctx, ToolId.PeSlice)} --dll "{Target(ctx)}" --rva <함수 RVA> --out "{w}\slices\sub_<RVA>.dll"`
                - 메인 엔트리포인트와 핵심 로직의 제어 흐름을 '{w}\docs\analysis.md'에 명세서로 정리해줘.{awbHint}
             2. 스켈레톤 복원 및 실행 테스트

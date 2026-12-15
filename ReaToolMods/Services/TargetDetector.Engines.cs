@@ -349,10 +349,10 @@ public static partial class TargetDetector
                 r.Evidence.Add("Epic Online Services (EOSSDK) 런타임 감지됨");
             }
 
-            if (HasAnyFileRecursive(root, ["*.awb"], maxDepth: 4))
+            if (HasAnyFileRecursive(root, ["*.awb", "*.acb", "*.cpk", "*.usm"], maxDepth: 4))
             {
                 r.HasCriwareAwb = true;
-                r.Evidence.Add("CriWare 오디오 아카이브(.awb) 감지 — REA inspect_artifact / extract_artifact로 직접 검사·추출 가능");
+                r.Evidence.Add("CriWare 미디어/오디오 아카이브(.awb/.acb/.cpk/.usm) 감지 — REA inspect_artifact / extract_artifact로 직접 검사·추출 가능");
             }
 
             // 보호/런처 모듈 검사 (프롬프트 금지어 회피를 위해 중립적 기술 명칭 사용)
