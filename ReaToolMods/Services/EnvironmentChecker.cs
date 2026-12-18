@@ -125,8 +125,13 @@ public static partial class EnvironmentChecker
     private static EnvironmentCheck FileCheck(ToolLocation tool, string usedBy)
     {
         if (!tool.Found) return Missing(tool, usedBy);
-        var info = FileVersionInfo.GetVersionInfo(tool.Path!);
-        var version = string.IsNullOrEmpty(info.FileVersion) ? "" : $"v{info.FileVersion} — ";
+        string version = "";
+        try
+        {
+            var info = FileVersionInfo.GetVersionInfo(tool.Path!);
+            if (!string.IsNullOrEmpty(info.FileVersion)) version = $"v{info.FileVersion} — ";
+        }
+        catch { }
         return new EnvironmentCheck(GroupTools, tool.DisplayName, CheckStatus.Ok, version + tool.Path, usedBy);
     }
 
@@ -166,7 +171,15 @@ public static partial class EnvironmentChecker
             return new EnvironmentCheck(GroupAndroid, "녹스 (NoxPlayer)", CheckStatus.Missing, "설치되지 않음 → https://www.bignox.com 에서 설치", usedBy);
 
         var exe = Path.Combine(bin, "Nox.exe");
-        var version = File.Exists(exe) ? FileVersionInfo.GetVersionInfo(exe).ProductVersion?.TrimStart('V', 'v', '.') : null;
+        string? version = null;
+        if (File.Exists(exe))
+        {
+            try
+            {
+                version = FileVersionInfo.GetVersionInfo(exe).ProductVersion?.TrimStart('V', 'v', '.');
+            }
+            catch { }
+        }
         var running = HasAnyProcessRunning("Nox", "NoxVMHandle");
         var hasAdb = File.Exists(Path.Combine(bin, "nox_adb.exe"));
         var detail = $"{(version != null ? $"v{version} · " : "")}{(running ? "실행 중" : "실행 안 됨")}" +

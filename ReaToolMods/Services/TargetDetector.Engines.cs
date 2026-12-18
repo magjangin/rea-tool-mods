@@ -151,7 +151,9 @@ public static partial class TargetDetector
         var hasIoStore = false;
         try
         {
-            paksDir ??= Directory.EnumerateDirectories(root, "Paks", SearchOption.AllDirectories).FirstOrDefault();
+            paksDir ??= Directory.EnumerateDirectories(root, "Paks",
+                    new EnumerationOptions { RecurseSubdirectories = true, MaxRecursionDepth = 5, IgnoreInaccessible = true })
+                .FirstOrDefault();
             if (paksDir != null && Directory.Exists(paksDir))
             {
                 hasIoStore = Directory.EnumerateFiles(paksDir, "*.utoc").Any() || Directory.EnumerateFiles(paksDir, "*.ucas").Any();
@@ -193,10 +195,18 @@ public static partial class TargetDetector
 
     private static int CountDirectories(string dir)
     {
-        if (!Directory.Exists(dir)) return 0;
-        var count = 0;
-        foreach (var _ in Directory.EnumerateDirectories(dir)) count++;
-        return count;
+        try
+        {
+            if (!Directory.Exists(dir)) return 0;
+            var opts = new EnumerationOptions { IgnoreInaccessible = true };
+            var count = 0;
+            foreach (var _ in Directory.EnumerateDirectories(dir, "*", opts)) count++;
+            return count;
+        }
+        catch
+        {
+            return 0;
+        }
     }
 
     /// <summary>
@@ -519,9 +529,16 @@ public static partial class TargetDetector
 
     private static string FileVersion(string path)
     {
-        var info = FileVersionInfo.GetVersionInfo(path);
-        var v = info.ProductVersion ?? info.FileVersion ?? "";
-        var plus = v.IndexOf('+');
-        return plus > 0 ? v[..plus] : v;
+        try
+        {
+            var info = FileVersionInfo.GetVersionInfo(path);
+            var v = info.ProductVersion ?? info.FileVersion ?? "";
+            var plus = v.IndexOf('+');
+            return plus > 0 ? v[..plus] : v;
+        }
+        catch
+        {
+            return "";
+        }
     }
 }

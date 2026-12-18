@@ -140,8 +140,9 @@ public static class WindowsAutomation
     {
         if (hWnd == IntPtr.Zero) return;
 
-        // 1. 최소화 상태면 복원
-        if (IsIconic(hWnd))
+        // 1. 최소화 상태면 복원 (최대화 상태 창은 그대로 유지)
+        var isMinimized = IsIconic(hWnd);
+        if (isMinimized)
         {
             ShowWindow(hWnd, SW_RESTORE);
         }
@@ -159,7 +160,7 @@ public static class WindowsAutomation
             bool attached = AttachThreadInput(curThread, fgThread, true);
             try
             {
-                ShowWindow(hWnd, SW_RESTORE);
+                if (isMinimized) ShowWindow(hWnd, SW_RESTORE);
                 BringWindowToTop(hWnd);
                 SetForegroundWindow(hWnd);
             }
@@ -170,7 +171,7 @@ public static class WindowsAutomation
         }
         else
         {
-            ShowWindow(hWnd, SW_RESTORE);
+            if (isMinimized) ShowWindow(hWnd, SW_RESTORE);
             BringWindowToTop(hWnd);
             SetForegroundWindow(hWnd);
         }

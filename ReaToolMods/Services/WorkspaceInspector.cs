@@ -249,14 +249,22 @@ public static class WorkspaceInspector
 
     private static IReadOnlyList<string> CollectFileNames(string dir, string pattern)
     {
-        if (!Directory.Exists(dir)) return [];
-        var list = new List<string>();
-        foreach (var path in Directory.EnumerateFiles(dir, pattern))
+        try
         {
-            var name = Path.GetFileName(path);
-            if (!string.IsNullOrEmpty(name)) list.Add(name);
+            if (!Directory.Exists(dir)) return [];
+            var opts = new EnumerationOptions { IgnoreInaccessible = true };
+            var list = new List<string>();
+            foreach (var path in Directory.EnumerateFiles(dir, pattern, opts))
+            {
+                var name = Path.GetFileName(path);
+                if (!string.IsNullOrEmpty(name)) list.Add(name);
+            }
+            return list;
         }
-        return list;
+        catch
+        {
+            return [];
+        }
     }
 
     private static string FormatFileSize(long bytes)
@@ -348,12 +356,13 @@ public static class WorkspaceInspector
                 return tail.Length > 0 ? tail : null;
             }
 
-            // 큰 파일: 끝에서 64KB만 버퍼로 읽어서 줄 분리
+            // 큰 파일: 끝에서 64KB만 버퍼로 읽어서 줄 분리 (중간 UTF-8 문자가 잘릴 수 있는 첫 불완전 줄 제외)
             fs.Seek(-bufferSize, SeekOrigin.End);
             using var tailReader = new StreamReader(fs);
             var content = tailReader.ReadToEnd();
             var lines = content.Split('\n');
-            var start = Math.Max(0, lines.Length - maxLines);
+            var minStart = lines.Length > 1 ? 1 : 0;
+            var start = Math.Max(minStart, lines.Length - maxLines);
             for (var i = start; i < lines.Length; i++)
                 lines[i] = lines[i].TrimEnd('\r');
             var result = string.Join(Environment.NewLine, lines, start, lines.Length - start).Trim();

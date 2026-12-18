@@ -291,9 +291,13 @@ public static partial class TargetDetector
         var player = Path.Combine(root, "UnityPlayer.dll");
         if (File.Exists(player))
         {
-            var info = FileVersionInfo.GetVersionInfo(player);
-            var m = UnityVersionRegex().Match(info.ProductVersion ?? info.FileVersion ?? "");
-            if (m.Success) return m.Groups[1].Value;
+            try
+            {
+                var info = FileVersionInfo.GetVersionInfo(player);
+                var m = UnityVersionRegex().Match(info.ProductVersion ?? info.FileVersion ?? "");
+                if (m.Success) return m.Groups[1].Value;
+            }
+            catch (Exception ex) { Debug.WriteLine($"[TargetDetector] UnityPlayer 버전 리소스 검사 실패: {ex.Message}"); }
         }
 
         // exe 자체 버전 리소스에서도 검사
@@ -312,7 +316,9 @@ public static partial class TargetDetector
         foreach (var name in new[] { "globalgamemanagers", "data.unity3d", "mainData" })
         {
             var file = Path.Combine(dataDir, name);
-            if (File.Exists(file)) return ReadUnityVersion(SafeOpenRead(file));
+            if (!File.Exists(file)) continue;
+            var ver = ReadUnityVersion(SafeOpenRead(file));
+            if (ver != null) return ver;
         }
 
         return null;
