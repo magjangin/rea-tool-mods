@@ -146,7 +146,7 @@ public partial class MainViewModel : ViewModelBase
         }
 
         var v = typeof(MainViewModel).Assembly.GetName().Version;
-        return v != null ? $"v{v.Major}.{v.Minor}.{v.Build}" : "v1.6.0";
+        return v != null ? $"v{v.Major}.{v.Minor}.{v.Build}" : "v1.12.1";
     }
 
     private static Task RunOnUiAsync(Action action)

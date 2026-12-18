@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using Microsoft.Win32;
 using ReaToolMods.Models;
 
@@ -13,6 +14,7 @@ namespace ReaToolMods.Services;
 /// </summary>
 public static class ToolLocator
 {
+    private static readonly Lock CacheLock = new();
     private static IReadOnlyDictionary<ToolId, ToolLocation>? _cache;
     private static string? _noxBinCache;
     private static bool _noxBinChecked;
@@ -27,12 +29,27 @@ public static class ToolLocator
 
     public static void Invalidate()
     {
-        _cache = null;
-        _noxBinCache = null;
-        _noxBinChecked = false;
+        lock (CacheLock)
+        {
+            _cache = null;
+            _noxBinCache = null;
+            _noxBinChecked = false;
+        }
     }
 
-    public static IReadOnlyDictionary<ToolId, ToolLocation> LocateAll() => _cache ??= Locate();
+    public static IReadOnlyDictionary<ToolId, ToolLocation> LocateAll()
+    {
+        lock (CacheLock)
+        {
+            if (_cache != null) return _cache;
+        }
+
+        var located = Locate();
+        lock (CacheLock)
+        {
+            return _cache ??= located;
+        }
+    }
 
     private static IReadOnlyDictionary<ToolId, ToolLocation> Locate()
     {
@@ -97,10 +114,18 @@ public static class ToolLocator
     /// </summary>
     public static string? FindNoxBinDir()
     {
-        if (_noxBinChecked) return _noxBinCache;
-        _noxBinCache = FindNoxBinDirUncached();
-        _noxBinChecked = true;
-        return _noxBinCache;
+        lock (CacheLock)
+        {
+            if (_noxBinChecked) return _noxBinCache;
+        }
+
+        var found = FindNoxBinDirUncached();
+        lock (CacheLock)
+        {
+            _noxBinCache = found;
+            _noxBinChecked = true;
+            return _noxBinCache;
+        }
     }
 
     private static string? FindNoxBinDirUncached()
@@ -133,7 +158,12 @@ public static class ToolLocator
                             if (sub?.GetValue("DisplayIcon") is string icon && icon.Length > 0)
                                 candidates.Add(Path.GetDirectoryName(icon.Split(',')[0].Trim('"')) ?? "");
                             if (sub?.GetValue("UninstallString") is string un && un.Length > 0)
-                                candidates.Add(Path.GetDirectoryName(un.Trim('"').Split(".exe")[0] + ".exe") ?? "");
+                            {
+                                var trimmed = un.Trim('"');
+                                var exeIdx = trimmed.IndexOf(".exe", StringComparison.OrdinalIgnoreCase);
+                                var exePath = exeIdx >= 0 ? trimmed[..(exeIdx + 4)] : trimmed;
+                                candidates.Add(Path.GetDirectoryName(exePath) ?? "");
+                            }
                         }
                     }
                     catch { }

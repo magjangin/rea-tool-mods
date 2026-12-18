@@ -120,24 +120,30 @@ public partial class MainViewModel
     private async Task DebounceLoadTargetAsync(string value)
     {
         _targetDebounceCts?.Cancel();
-        _targetDebounceCts?.Dispose();
         var cts = new System.Threading.CancellationTokenSource();
+        var token = cts.Token;
         _targetDebounceCts = cts;
 
         try
         {
-            await Task.Delay(200, cts.Token);
+            await Task.Delay(200, token);
             var path = CleanPath(value);
             if (string.IsNullOrEmpty(path)) return;
 
             var exists = await Task.Run(
                 () => File.Exists(path) || (path.EndsWith(".app", StringComparison.OrdinalIgnoreCase) && Directory.Exists(path)),
-                cts.Token);
+                token);
 
-            if (exists && !cts.IsCancellationRequested)
+            if (exists && !token.IsCancellationRequested)
                 await LoadTargetSafeAsync(path);
         }
         catch (OperationCanceledException) { }
+        finally
+        {
+            if (ReferenceEquals(_targetDebounceCts, cts))
+                _targetDebounceCts = null;
+            cts.Dispose();
+        }
     }
 
     private async Task LoadTargetSafeAsync(string path)
@@ -162,17 +168,23 @@ public partial class MainViewModel
     private async Task DebounceRegeneratePromptAsync()
     {
         _workDirDebounceCts?.Cancel();
-        _workDirDebounceCts?.Dispose();
         var cts = new System.Threading.CancellationTokenSource();
+        var token = cts.Token;
         _workDirDebounceCts = cts;
 
         try
         {
-            await Task.Delay(200, cts.Token);
-            if (!cts.IsCancellationRequested)
+            await Task.Delay(200, token);
+            if (!token.IsCancellationRequested)
                 await RegeneratePromptAsync();
         }
         catch (OperationCanceledException) { }
+        finally
+        {
+            if (ReferenceEquals(_workDirDebounceCts, cts))
+                _workDirDebounceCts = null;
+            cts.Dispose();
+        }
     }
 
     partial void OnPromptTextChanged(string value)

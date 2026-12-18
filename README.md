@@ -3,7 +3,7 @@
 > **Reverse Engineer Anything (REA) & Game Modding Workflow Helper**  
 > Avalonia UI (.NET 10) 기반의 8종 타겟(EXE · DLL · APK · APP + Unity IL2CPP · Mono · APK · APP) 분석 및 AI 에이전트 연동 도우미
 
-[![Version](https://img.shields.io/badge/version-1.10.0-blue?style=flat-square)](https://github.com/magjangin/rea-tool-mods/releases)
+[![Version](https://img.shields.io/badge/version-1.12.1-blue?style=flat-square)](https://github.com/magjangin/rea-tool-mods/releases)
 [![.NET Version](https://img.shields.io/badge/.NET-10.0-512BD4?style=flat-square&logo=dotnet&logoColor=white)](https://dotnet.microsoft.com/)
 [![Avalonia UI](https://img.shields.io/badge/Avalonia-12.2.1-9A4993?style=flat-square&logo=avalonia&logoColor=white)](https://avaloniaui.net/)
 [![REA Compatibility](https://img.shields.io/badge/REA-Compatible-1F6FEB?style=flat-square)](https://github.com/morluto/rea)
@@ -204,6 +204,18 @@ rea-tool-mods/
 ---
 
 ## 📝 릴리즈 노트 (Release Notes)
+
+### v1.12.1 (2026-12)
+- 🛡️ **스레드 안전성·예외 방어 및 리소스 내성 강화:** `ToolLocator` 캐시·`FindNoxBinDir`에 `Lock` 동기화 적용 및 `UninstallString` 대소문자 무관 파싱, `TargetDetector.Engines` Unreal `Paks` 탐색 깊이 제한(`MaxRecursionDepth=5`, `IgnoreInaccessible=true`), `CountDirectories`/`FileVersion`/`FileVersionInfo`/`CollectFileNames` 예외 방어, `DetectUnityVersionWindows` 다중 파일 폴백, `ReadTailLines` 대용량 파일 UTF-8 경계 불완전 첫 줄 제외.
+- 🐛 **UI·자동화 버그 수정:** `MainViewModel` 디바운스 `CancellationTokenSource` 조기 `Dispose`로 인한 `ObjectDisposedException` 경쟁 상태 해소, `WindowsAutomation.ForceForeground`에서 최대화 창이 복원(un-maximize)되지 않도록 `IsIconic` 조건 분기.
+- 📝 **CriWare 문구 일관화 및 문서 최신화:** Unity IL2CPP/Mono/보존 프롬프트의 CriWare 안내를 `.awb/.acb/.cpk/.usm` 기준으로 통일, `README.md` 버전 배지 및 `v1.11.0`~`v1.12.1` 릴리즈 노트 반영.
+
+### v1.12.0 (2026-12)
+- 🎵 **CriWare 컨테이너·SWF·seed-only 확장:** `.acb`/`.cpk`/`.usm` 및 Flash `.swf` 검사·추출 지침 추가, 대용량 PE용 `REA_GHIDRA_ANALYSIS_MODE=seed-only` 안내 추가.
+- ⚡ **프롬프트 생성 경쟁 상태 수정 및 비동기화:** `MainViewModel` 도구 탐지·작업 폴더 점검 백그라운드화, 대상 경로 입력 디바운스 및 프롬프트 버전 가드 보강.
+
+### v1.11.0 (2026-12)
+- 🎮 **`rea-hwa` 아티팩트 포맷 동기화:** `.bundle`/`.unity3d`/`.assets`/`.luac`/`.pyc`/`.wxapkg`/`.dds`/`.glb`/`.ktx`/`.ktx2`/`.bk2`/`.opus`/`.xma` 및 Godot C#(`GodotSharp.dll`) 판별·프롬프트 지원.
 
 ### v1.10.0 (2026-12)
 - 🛡️ **프롬프트 스코프 정화 — DRM·플랫폼 인증·DLC 우회 문구 완전 제거:** [PromptBuilder.Preservation.cs](ReaToolMods/Services/PromptBuilder.Preservation.cs) 및 [PromptBuilder.cs](ReaToolMods/Services/PromptBuilder.cs)에서 `Goldberg`/`Steamless`/`ColdClientLoader`/`SteamAPI`/`BIsDlcInstalled`/`DLCVerify` 등 인증·라이선스 우회 지시를 완전히 제거하고, **"로컬 에셋·세이브 아카이빙 및 네트워크 장애 시 로컬 캐시 폴백(인증·라이선스 무변경)"**으로 범위를 명확화하여 AI 에이전트 오탐 거절을 방지.

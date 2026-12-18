@@ -43,7 +43,7 @@ public static partial class PromptBuilder
         foreach (var line in TargetPreservationHints(ctx))
             sb.AppendLine($"   - {line}");
         if (d?.HasCriwareAwb == true)
-            sb.AppendLine($"   - **CriWare 오디오 아카이브(.awb) 보존**: 감지된 `.awb` 파일은 REA `inspect_artifact` / `extract_artifact`로 트랙 인덱스·암호화 여부를 확인해 '{w}\\archive\\'에 사본과 함께 인덱스를 보관해줘.");
+            sb.AppendLine($"   - **CriWare 미디어/오디오 아카이브(.awb/.acb/.cpk/.usm) 보존**: 감지된 CriWare 파일은 REA `inspect_artifact` / `extract_artifact`로 트랙·코덱·암호화 여부를 확인해 '{w}\\archive\\'에 사본과 함께 인덱스를 보관해줘.");
         sb.AppendLine();
     }
 

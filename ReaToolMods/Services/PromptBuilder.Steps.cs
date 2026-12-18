@@ -268,7 +268,7 @@ public static partial class PromptBuilder
                - Il2CppDumper가 실패하거나 메타데이터 버전을 지원하지 않으면 Cpp2IL로 재시도해줘 (DummyDll만 생성. 오류 시 Enter를 기다리니 입력을 닫고 실행 — bash `< /dev/null`, cmd `< NUL`):
                  `{Tool(ctx, ToolId.Cpp2Il)} --game-path "{root}" --exe-name "{exeName}" --skip-analysis --disable-registration-prompts --output-root "{w}\cpp2il_out"`
                - 게임 폴더에 BepInEx\interop 또는 MelonLoader\Il2CppAssemblies가 이미 있으면 그 어셈블리를 우선 사용해줘.
-               - `global-metadata.dat` 사전 구조 점검은 REA `inspect_il2cpp_metadata`, 게임 내 `UnityFS` 에셋 번들(`.bundle`, `.assets`, `data.unity3d`) 검사·추출은 REA `inspect_artifact` / `extract_artifact`를 활용할 수 있어.{(d?.HasCriwareAwb == true ? "\n               - CriWare 오디오 아카이브(`.awb`)가 감지됨 — REA `inspect_artifact` / `extract_artifact`로 트랙 목록·암호화 여부 확인 및 추출 가능." : "")}
+               - `global-metadata.dat` 사전 구조 점검은 REA `inspect_il2cpp_metadata`, 게임 내 `UnityFS` 에셋 번들(`.bundle`, `.assets`, `data.unity3d`) 검사·추출은 REA `inspect_artifact` / `extract_artifact`를 활용할 수 있어.{(d?.HasCriwareAwb == true ? "\n               - CriWare 미디어/오디오 아카이브(`.awb`/`.acb`/`.cpk`/`.usm`)가 감지됨 — REA `inspect_artifact` / `extract_artifact`로 트랙·코덱·암호화 여부 확인 및 추출 가능." : "")}
             2. 시그니처 탐색
                `{Tool(ctx, ToolId.Ilspy)} -p -o "{w}\src_dummy" "{w}\il2cpp_dump\DummyDll\Assembly-CSharp.dll"`
                - DummyDll은 메서드 본문이 비어 있으므로 클래스/필드/메서드 시그니처와 RVA 주석만 참고해줘.
@@ -302,7 +302,7 @@ public static partial class PromptBuilder
                - Assembly-CSharp-firstpass.dll이 있으면 '{w}\src_firstpass'로 따로 디컴파일해줘.
             2. 구조 파악
                - MonoBehaviour 진입점(Awake/Start/Update), 매니저 싱글톤, 세이브/설정 로직을 '{w}\docs\analysis.md'에 정리해줘.
-               - 게임 내 `UnityFS` 에셋 번들(`.bundle`, `.assets`, `data.unity3d`)은 REA `inspect_artifact` / `extract_artifact`로 직접 검사·추출할 수 있어.{(d?.HasCriwareAwb == true ? "\n               - CriWare 오디오 아카이브(`.awb`)가 감지됨 — REA `inspect_artifact` / `extract_artifact`로 트랙 목록·암호화 여부 확인 및 추출 가능." : "")}
+               - 게임 내 `UnityFS` 에셋 번들(`.bundle`, `.assets`, `data.unity3d`)은 REA `inspect_artifact` / `extract_artifact`로 직접 검사·추출할 수 있어.{(d?.HasCriwareAwb == true ? "\n               - CriWare 미디어/오디오 아카이브(`.awb`/`.acb`/`.cpk`/`.usm`)가 감지됨 — REA `inspect_artifact` / `extract_artifact`로 트랙·코덱·암호화 여부 확인 및 추출 가능." : "")}
                - 후킹 후보 메서드를 '{w}\docs\hooks.md'에 표로 정리해줘.
             3. 모드 스켈레톤 (빌드 검증은 여기서)
                - 디컴파일한 src는 그대로 빌드되지 않는 경우가 많으니 읽기용으로만 쓰고, 빌드는 별도 모드 프로젝트로 검증해줘.
