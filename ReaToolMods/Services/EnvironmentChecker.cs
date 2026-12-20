@@ -228,7 +228,7 @@ public static partial class EnvironmentChecker
     private static EnvironmentCheck ReaMcpCheck()
     {
         const string name = "REA MCP 서버 등록";
-        const string usedBy = "Claude · Antigravity · Cursor 분석 도구";
+        const string usedBy = "Claude · Antigravity 분석 도구";
         var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         var appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
 
@@ -237,8 +237,6 @@ public static partial class EnvironmentChecker
         if (HasReaServer(Path.Combine(appData, "Claude", "claude_desktop_config.json"))) found.Add("Claude 앱");
         if (HasReaServer(Path.Combine(home, ".gemini", "antigravity", "mcp_config.json")) ||
             HasReaServer(Path.Combine(appData, "Antigravity", "mcp_config.json"))) found.Add("Antigravity");
-        if (HasReaServer(Path.Combine(home, ".cursor", "mcp.json")) ||
-            HasReaServer(Path.Combine(appData, "Cursor", "mcp.json"))) found.Add("Cursor");
 
         return found.Count > 0
             ? new EnvironmentCheck(GroupAgent, name, CheckStatus.Ok, "등록됨: " + string.Join(", ", found), usedBy)
