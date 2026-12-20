@@ -135,10 +135,10 @@ internal static class ViewModelAndResilienceTests
 
         // 3. AgentApps 동적 실행 파일 해결 검증
         bool agentOk = AgentApps.Claude != null && AgentApps.Antigravity != null &&
-                       AgentApps.Cursor != null && AgentApps.VSCode != null &&
-                       AgentApps.All.Count >= 4;
-        ctx.Check("D.내성", "에이전트 앱(Claude/Antigravity/Cursor/VSCode) 동적 후보 경로 설정", agentOk,
-            $"Claude: {AgentApps.Claude?.ExecutablePath ?? "(없음)"} | Antigravity: {AgentApps.Antigravity?.ExecutablePath ?? "(없음)"} | Cursor: {AgentApps.Cursor?.ExecutablePath ?? "(없음)"}");
+                       AgentApps.VSCode != null &&
+                       AgentApps.All.Count >= 3;
+        ctx.Check("D.내성", "에이전트 앱(Claude/Antigravity/VSCode) 동적 후보 경로 설정", agentOk,
+            $"Claude: {AgentApps.Claude?.ExecutablePath ?? "(없음)"} | Antigravity: {AgentApps.Antigravity?.ExecutablePath ?? "(없음)"} | VSCode: {AgentApps.VSCode?.ExecutablePath ?? "(없음)"}");
 
         // 4. Unreal Engine 게임 프로젝트 구조 및 UE4SS 모드 로더 감지 검증
         var ueRoot = Path.Combine(ctx.Fx, "FakeUnrealGame");
