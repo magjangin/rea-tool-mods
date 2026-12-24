@@ -64,7 +64,8 @@ internal static class ViewModelAndResilienceTests
         {
             var vmAlias = new MainViewModel();
             vmAlias.TargetFilePath = ctx.Alias;
-            await TestContext.Until(() => vmAlias.StatusMessage.Contains("판별 완료"), 20);
+            // 프롬프트는 상태 문구보다 조금 늦게(디바운스) 만들어지므로 둘 다 기다린다
+            await TestContext.Until(() => vmAlias.StatusMessage.Contains("판별 완료") && vmAlias.PromptText.Contains($"- 대상 파일: {vmAlias.TargetFilePath}"), 20);
             ctx.Check("C.VM", "앱 실행 별칭 입력 → 대상 경로가 실제 exe로 바뀌고 오류 경고 없음",
                 File.Exists(vmAlias.TargetFilePath) && !vmAlias.TargetFilePath.Equals(ctx.Alias, StringComparison.OrdinalIgnoreCase) &&
                 !vmAlias.ValidationWarning.Contains("판별 중 오류") && vmAlias.PromptText.Contains($"- 대상 파일: {vmAlias.TargetFilePath}"),
