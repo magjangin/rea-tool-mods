@@ -215,8 +215,10 @@ internal static class ViewModelAndResilienceTests
             $"언리얼/산출물 키워드 포함 확인 (길이: {generatedPrompt.Length}자)");
 
         // 8. MainViewModel 버전 표기 어셈블리 동기화 검증
+        var asmVer = typeof(MainViewModel).Assembly.GetName().Version;
+        var expectedVer = asmVer != null ? $"v{asmVer.Major}.{asmVer.Minor}.{asmVer.Build}" : vm.AppVersion;
         ctx.Check("D.내성", "MainViewModel AppVersion/Title 어셈블리 버전 동기화",
-            vm.AppVersion == "v1.12.1" && vm.Title.Contains("v1.12.1"),
+            vm.AppVersion == expectedVer && vm.Title.Contains(expectedVer),
             $"AppVersion={vm.AppVersion}, Title={vm.Title}");
 
         // 9. Win32 창 검색 빈/미존재 키워드 안전성 및 EnvironmentChecker 예외 방어

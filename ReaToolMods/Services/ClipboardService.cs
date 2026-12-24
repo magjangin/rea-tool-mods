@@ -1,5 +1,6 @@
 using System;
 using System.Diagnostics;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia;
@@ -36,9 +37,10 @@ public static class ClipboardService
 
         try
         {
-            var psi = new ProcessStartInfo("cmd", "/c clip")
+            var psi = new ProcessStartInfo("clip.exe")
             {
                 RedirectStandardInput = true,
+                StandardInputEncoding = new UnicodeEncoding(bigEndian: false, byteOrderMark: true),
                 UseShellExecute = false,
                 CreateNoWindow = true
             };

@@ -3,7 +3,7 @@
 > **Reverse Engineer Anything (REA) & Game Modding Workflow Helper**  
 > Avalonia UI (.NET 10) 기반의 8종 타겟(EXE · DLL · APK · APP + Unity IL2CPP · Mono · APK · APP) 분석 및 AI 에이전트 연동 도우미
 
-[![Version](https://img.shields.io/badge/version-1.12.1-blue?style=flat-square)](https://github.com/magjangin/rea-tool-mods/releases)
+[![Version](https://img.shields.io/badge/version-1.12.2-blue?style=flat-square)](https://github.com/magjangin/rea-tool-mods/releases)
 [![.NET Version](https://img.shields.io/badge/.NET-10.0-512BD4?style=flat-square&logo=dotnet&logoColor=white)](https://dotnet.microsoft.com/)
 [![Avalonia UI](https://img.shields.io/badge/Avalonia-12.2.2-9A4993?style=flat-square&logo=avalonia&logoColor=white)](https://avaloniaui.net/)
 [![REA Compatibility](https://img.shields.io/badge/REA-Compatible-1F6FEB?style=flat-square)](https://github.com/morluto/rea)
@@ -204,6 +204,9 @@ rea-tool-mods/
 ---
 
 ## 📝 릴리즈 노트 (Release Notes)
+
+### v1.12.2 (2026-12)
+- 🛡️ **클립보드 폴백 인코딩·경로·예외 방어:** `ClipboardService` Windows `clip.exe` 폴백에서 UTF-16LE BOM(`UnicodeEncoding`)을 명시해 한글·이모지 깨짐과 `cmd.exe` 경유 오버헤드를 제거, `MainViewModel.OpenShell`의 `explorer.exe` 폴백 경로 따옴표 처리 및 예외 방어 추가, `BrowseFileAsync`/`BrowseFolderAsync`의 `Path.IsAbsoluteUri` 가드 보강.
 
 ### v1.12.1 (2026-12)
 - 🛡️ **스레드 안전성·예외 방어 및 리소스 내성 강화:** `ToolLocator` 캐시·`FindNoxBinDir`에 `Lock` 동기화 적용 및 `UninstallString` 대소문자 무관 파싱, `TargetDetector.Engines` Unreal `Paks` 탐색 깊이 제한(`MaxRecursionDepth=5`, `IgnoreInaccessible=true`), `CountDirectories`/`FileVersion`/`FileVersionInfo`/`CollectFileNames` 예외 방어, `DetectUnityVersionWindows` 다중 파일 폴백, `ReadTailLines` 대용량 파일 UTF-8 경계 불완전 첫 줄 제외.

@@ -44,7 +44,7 @@ public partial class MainViewModel
 
             if (files.Count > 0)
             {
-                var path = files[0].TryGetLocalPath() ?? files[0].Path.LocalPath;
+                var path = files[0].TryGetLocalPath() ?? (files[0].Path.IsAbsoluteUri ? files[0].Path.LocalPath : null);
                 if (string.IsNullOrWhiteSpace(path)) return;
                 SetTarget(path);
                 await LoadTargetAsync(path);
@@ -70,7 +70,7 @@ public partial class MainViewModel
             });
             if (folders.Count == 0) return;
 
-            var folder = folders[0].TryGetLocalPath() ?? folders[0].Path.LocalPath;
+            var folder = folders[0].TryGetLocalPath() ?? (folders[0].Path.IsAbsoluteUri ? folders[0].Path.LocalPath : null);
             if (string.IsNullOrWhiteSpace(folder)) return;
             SetWorkDir(folder);
             _workDirPinned = true;

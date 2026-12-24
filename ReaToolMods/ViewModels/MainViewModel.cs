@@ -146,7 +146,7 @@ public partial class MainViewModel : ViewModelBase
         }
 
         var v = typeof(MainViewModel).Assembly.GetName().Version;
-        return v != null ? $"v{v.Major}.{v.Minor}.{v.Build}" : "v1.12.1";
+        return v != null ? $"v{v.Major}.{v.Minor}.{v.Build}" : "v1.12.2";
     }
 
     private static Task RunOnUiAsync(Action action)
@@ -214,12 +214,19 @@ public partial class MainViewModel : ViewModelBase
                 }
                 catch
                 {
-                    Process.Start(new ProcessStartInfo
+                    try
                     {
-                        FileName = "explorer.exe",
-                        Arguments = target,
-                        UseShellExecute = true
-                    });
+                        Process.Start(new ProcessStartInfo
+                        {
+                            FileName = "explorer.exe",
+                            Arguments = $"\"{target.Trim('"')}\"",
+                            UseShellExecute = true
+                        });
+                    }
+                    catch (Exception ex)
+                    {
+                        Debug.WriteLine($"[MainViewModel.OpenShell] 실행 실패: {ex.Message}");
+                    }
                 }
             }
         }
