@@ -202,31 +202,18 @@ public partial class MainViewModel : ViewModelBase
         {
             if (OperatingSystem.IsWindows())
             {
+                // 따옴표 안에서는 ^가 그대로 남아 cmd의 "^&" 방식은 주소를 망가뜨린다. 탐색기에 바로 넘긴다.
                 try
                 {
-                    var escaped = target.Replace("&", "^&");
                     Process.Start(new ProcessStartInfo
                     {
-                        FileName = "cmd",
-                        Arguments = $"/c start \"\" \"{escaped}\"",
-                        CreateNoWindow = true
+                        FileName = "explorer.exe",
+                        ArgumentList = { target.Trim('"') }
                     });
                 }
-                catch
+                catch (Exception ex)
                 {
-                    try
-                    {
-                        Process.Start(new ProcessStartInfo
-                        {
-                            FileName = "explorer.exe",
-                            Arguments = $"\"{target.Trim('"')}\"",
-                            UseShellExecute = true
-                        });
-                    }
-                    catch (Exception ex)
-                    {
-                        Debug.WriteLine($"[MainViewModel.OpenShell] 실행 실패: {ex.Message}");
-                    }
+                    Debug.WriteLine($"[MainViewModel.OpenShell] 실행 실패: {ex.Message}");
                 }
             }
         }
