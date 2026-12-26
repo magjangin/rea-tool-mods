@@ -3,7 +3,7 @@
 > **Reverse Engineer Anything (REA) & Game Modding Workflow Helper**  
 > Avalonia UI (.NET 10) 기반의 8종 타겟(EXE · DLL · APK · APP + Unity IL2CPP · Mono · APK · APP) 분석 및 AI 에이전트 연동 도우미
 
-[![Version](https://img.shields.io/badge/version-1.12.2-blue?style=flat-square)](https://github.com/magjangin/rea-tool-mods/releases)
+[![Version](https://img.shields.io/badge/version-1.12.3-blue?style=flat-square)](https://github.com/magjangin/rea-tool-mods/releases)
 [![.NET Version](https://img.shields.io/badge/.NET-10.0-512BD4?style=flat-square&logo=dotnet&logoColor=white)](https://dotnet.microsoft.com/)
 [![Avalonia UI](https://img.shields.io/badge/Avalonia-12.2.2-9A4993?style=flat-square&logo=avalonia&logoColor=white)](https://avaloniaui.net/)
 [![REA Compatibility](https://img.shields.io/badge/REA-Compatible-1F6FEB?style=flat-square)](https://github.com/morluto/rea)

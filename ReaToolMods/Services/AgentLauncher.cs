@@ -94,7 +94,7 @@ public static class AgentLauncher
 
         if (app.ExecutablePath != null && File.Exists(app.ExecutablePath))
         {
-            Process.Start(new ProcessStartInfo
+            using var _ = Process.Start(new ProcessStartInfo
             {
                 FileName = app.ExecutablePath,
                 Arguments = app.OpenWorkDirOnLaunch && !string.IsNullOrWhiteSpace(workDir) ? $"\"{workDir}\"" : "",

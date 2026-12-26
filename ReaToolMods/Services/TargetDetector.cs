@@ -18,7 +18,7 @@ public static partial class TargetDetector
 
     private enum Signature { Unknown, Pe, Zip, Il2CppMetadata, Elf, MachO, Asar }
 
-    [GeneratedRegex(@"(?<![\d.])(\d{1,4}\.\d{1,2}\.\d{1,3}[abfpx]\d{1,3})")]
+    [GeneratedRegex(@"(?<![0-9.])([0-9]{1,4}\.[0-9]{1,2}\.[0-9]{1,3}[abfpx][0-9]{1,3})", RegexOptions.CultureInvariant)]
     private static partial Regex UnityVersionRegex();
 
     public static DetectionResult Detect(string path)

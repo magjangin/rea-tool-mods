@@ -196,7 +196,7 @@ public partial class MainViewModel : ViewModelBase
     {
         try
         {
-            Process.Start(new ProcessStartInfo { FileName = target, UseShellExecute = true });
+            using var _ = Process.Start(new ProcessStartInfo { FileName = target, UseShellExecute = true });
         }
         catch
         {
@@ -205,7 +205,7 @@ public partial class MainViewModel : ViewModelBase
                 // 따옴표 안에서는 ^가 그대로 남아 cmd의 "^&" 방식은 주소를 망가뜨린다. 탐색기에 바로 넘긴다.
                 try
                 {
-                    Process.Start(new ProcessStartInfo
+                    using var _ = Process.Start(new ProcessStartInfo
                     {
                         FileName = "explorer.exe",
                         ArgumentList = { target.Trim('"') }

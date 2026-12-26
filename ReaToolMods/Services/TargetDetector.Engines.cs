@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
@@ -13,10 +14,10 @@ public static partial class TargetDetector
     private static readonly string[] WorkspaceMarkers =
         [".reatool", "PROGRESS.md", "progress.md", "il2cpp_dump", "src_dummy", "cpp2il_out"];
 
-    [GeneratedRegex(@"""appid""\s*""(\d+)""", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"""appid""\s*""([0-9]+)""", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex AcfAppIdRegex();
 
-    [GeneratedRegex(@"""installdir""\s*""([^""]+)""", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"""installdir""\s*""([^""]+)""", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex AcfInstallDirRegex();
 
     /// <summary>
@@ -430,7 +431,7 @@ public static partial class TargetDetector
             try
             {
                 var txt = File.ReadAllText(file).Trim();
-                if (uint.TryParse(txt, out _)) return txt;
+                if (uint.TryParse(txt, NumberStyles.None, CultureInfo.InvariantCulture, out _)) return txt;
             }
             catch { }
         }
@@ -443,7 +444,7 @@ public static partial class TargetDetector
     {
         try
         {
-            var rootInfo = new DirectoryInfo(Path.GetFullPath(root));
+            var rootInfo = new DirectoryInfo(Path.TrimEndingDirectorySeparator(Path.GetFullPath(root)));
             var common = rootInfo.Parent;
             var steamApps = common?.Parent;
             if (common == null || steamApps == null) return null;

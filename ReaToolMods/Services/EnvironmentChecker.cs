@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
@@ -41,10 +42,10 @@ public static partial class EnvironmentChecker
 
     private const uint PF_VIRT_FIRMWARE_ENABLED = 21;
 
-    [GeneratedRegex(@"version ""(\d+)(?:\.(\d+))?")]
+    [GeneratedRegex(@"version ""([0-9]+)(?:\.([0-9]+))?", RegexOptions.CultureInvariant)]
     private static partial Regex JavaVersionRegex();
 
-    [GeneratedRegex(@"Android Debug Bridge version (\d+\.\d+\.\d+)")]
+    [GeneratedRegex(@"Android Debug Bridge version ([0-9]+\.[0-9]+\.[0-9]+)", RegexOptions.CultureInvariant)]
     private static partial Regex AdbVersionRegex();
 
     public static async Task<IReadOnlyList<EnvironmentCheck>> RunAsync(DetectionResult? detection)
@@ -115,8 +116,10 @@ public static partial class EnvironmentChecker
         if (!ok || !m.Success)
             return new EnvironmentCheck(GroupTools, tool.DisplayName, CheckStatus.Warning, $"버전 확인 실패 — {tool.Path}", usedBy);
 
-        var major = int.Parse(m.Groups[1].Value);
-        if (major == 1 && m.Groups[2].Success) major = int.Parse(m.Groups[2].Value); // 1.8 → 8
+        if (!int.TryParse(m.Groups[1].Value, NumberStyles.None, CultureInfo.InvariantCulture, out var major))
+            return new EnvironmentCheck(GroupTools, tool.DisplayName, CheckStatus.Warning, $"버전 확인 실패 — {tool.Path}", usedBy);
+        if (major == 1 && m.Groups[2].Success && int.TryParse(m.Groups[2].Value, NumberStyles.None, CultureInfo.InvariantCulture, out var minor))
+            major = minor; // 1.8 → 8
         return major >= 11
             ? new EnvironmentCheck(GroupTools, tool.DisplayName, CheckStatus.Ok, $"Java {major} — {tool.Path}", usedBy)
             : new EnvironmentCheck(GroupTools, tool.DisplayName, CheckStatus.Warning, $"Java {major} — JADX/Apktool은 Java 11 이상이 필요합니다", usedBy);
