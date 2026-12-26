@@ -77,11 +77,21 @@ public static class WorkspaceInspector
     {
         if (string.IsNullOrWhiteSpace(workDir) || !Directory.Exists(workDir)) return WorkspaceState.Missing;
 
-        var all = new DirectoryInfo(workDir).EnumerateFileSystemInfos()
-            .Where(i => i.Name != MetaDirName)
-            .OrderByDescending(i => i is DirectoryInfo)
-            .ThenBy(i => i.Name, StringComparer.OrdinalIgnoreCase)
-            .ToList();
+        List<FileSystemInfo> all;
+        try
+        {
+            var listOpts = new EnumerationOptions { IgnoreInaccessible = true };
+            all = new DirectoryInfo(workDir).EnumerateFileSystemInfos("*", listOpts)
+                .Where(i => i.Name != MetaDirName)
+                .OrderByDescending(i => i is DirectoryInfo)
+                .ThenBy(i => i.Name, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"[WorkspaceInspector] 작업 폴더 열거 실패: {ex.Message}");
+            return WorkspaceState.Missing;
+        }
 
         var entries = all.Take(MaxListedEntries)
             .Select(i => i is DirectoryInfo ? i.Name + "\\" : i.Name)
@@ -147,22 +157,16 @@ public static class WorkspaceInspector
             var dumpCs = Path.Combine(dumpDir, "dump.cs");
             if (File.Exists(dumpCs))
             {
-                var len = new FileInfo(dumpCs).Length;
-                dumpCsSize = FormatFileSize(len);
+                try { dumpCsSize = FormatFileSize(new FileInfo(dumpCs).Length); } catch { }
             }
 
             var scriptJson = Path.Combine(dumpDir, "script.json");
             if (File.Exists(scriptJson))
             {
-                var len = new FileInfo(scriptJson).Length;
-                scriptJsonSize = FormatFileSize(len);
+                try { scriptJsonSize = FormatFileSize(new FileInfo(scriptJson).Length); } catch { }
             }
 
-            var dummyDir = Path.Combine(dumpDir, "DummyDll");
-            if (Directory.Exists(dummyDir))
-            {
-                foreach (var _ in Directory.EnumerateFiles(dummyDir, "*.dll")) dummyDllCount++;
-            }
+            dummyDllCount = CountFiles(Path.Combine(dumpDir, "DummyDll"), "*.dll", maxDepth: 0);
         }
 
         var hasCpp2IlOut = Directory.Exists(Path.Combine(workDir, "cpp2il_out"));
@@ -176,7 +180,7 @@ public static class WorkspaceInspector
 
         var modDir = Path.Combine(workDir, "mod");
         var hasModProject = Directory.Exists(modDir) && (
-            Directory.EnumerateFiles(modDir, "*.*proj").Any() ||
+            CountFiles(modDir, "*.*proj", maxDepth: 0) > 0 ||
             File.Exists(Path.Combine(modDir, "mod.js")) ||
             File.Exists(Path.Combine(modDir, "package.json")));
 

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Platform.Storage;
 using CommunityToolkit.Mvvm.Input;
@@ -119,14 +120,15 @@ public partial class MainViewModel
 
     private async Task DebounceLoadTargetAsync(string value)
     {
-        _targetDebounceCts?.Cancel();
+        if (IsClosed) return;
         var cts = new System.Threading.CancellationTokenSource();
         var token = cts.Token;
-        _targetDebounceCts = cts;
+        CancelSafe(Interlocked.Exchange(ref _targetDebounceCts, cts));
 
         try
         {
             await Task.Delay(200, token);
+            if (IsClosed) return;
             var path = CleanPath(value);
             if (string.IsNullOrEmpty(path)) return;
 
@@ -134,14 +136,13 @@ public partial class MainViewModel
                 () => File.Exists(path) || (path.EndsWith(".app", StringComparison.OrdinalIgnoreCase) && Directory.Exists(path)),
                 token);
 
-            if (exists && !token.IsCancellationRequested)
+            if (exists && !token.IsCancellationRequested && !IsClosed)
                 await LoadTargetSafeAsync(path);
         }
         catch (OperationCanceledException) { }
         finally
         {
-            if (ReferenceEquals(_targetDebounceCts, cts))
-                _targetDebounceCts = null;
+            Interlocked.CompareExchange(ref _targetDebounceCts, null, cts);
             cts.Dispose();
         }
     }
@@ -167,22 +168,21 @@ public partial class MainViewModel
 
     private async Task DebounceRegeneratePromptAsync()
     {
-        _workDirDebounceCts?.Cancel();
+        if (IsClosed) return;
         var cts = new System.Threading.CancellationTokenSource();
         var token = cts.Token;
-        _workDirDebounceCts = cts;
+        CancelSafe(Interlocked.Exchange(ref _workDirDebounceCts, cts));
 
         try
         {
             await Task.Delay(200, token);
-            if (!token.IsCancellationRequested)
+            if (!token.IsCancellationRequested && !IsClosed)
                 await RegeneratePromptAsync();
         }
         catch (OperationCanceledException) { }
         finally
         {
-            if (ReferenceEquals(_workDirDebounceCts, cts))
-                _workDirDebounceCts = null;
+            Interlocked.CompareExchange(ref _workDirDebounceCts, null, cts);
             cts.Dispose();
         }
     }
@@ -191,7 +191,7 @@ public partial class MainViewModel
     {
         if (_settingPrompt) return;
         ++_promptVersion;
-        _workDirDebounceCts?.Cancel();
+        CancelSafe(_workDirDebounceCts);
     }
 
     partial void OnIncludePreservationModeChanged(bool value)
@@ -211,7 +211,7 @@ public partial class MainViewModel
         StatusMessage = $"🔎 대상 파일 분석 중: {Path.GetFileName(path)}";
 
         var detection = await Task.Run(() => TargetDetector.Detect(path));
-        if (version != _detectVersion) return; // 그 사이 다른 파일이 선택됨
+        if (version != _detectVersion || IsClosed) return; // 그 사이 다른 파일이 선택되거나 창이 닫힘
 
         if (!SamePath(detection.FilePath, path))
         {
@@ -232,10 +232,12 @@ public partial class MainViewModel
         SelectTarget(TargetCatalog.Get(preferredKind ?? detection.Kind));
         ReplaceGameChecks(detection);
 
-        var ws = _lastWorkspaceState ?? await Task.Run(() => WorkspaceInspector.Inspect(WorkDirPath, path));
+        var currentWorkDir = WorkDirPath;
+        var ws = await Task.Run(() => WorkspaceInspector.Inspect(currentWorkDir, path));
+        if (version != _detectVersion || IsClosed) return;
         StatusMessage = ws.HasContent
-            ? $"♻️ [{kindName}] 판별 완료 — 기존 작업 폴더를 찾았습니다. 이어서 진행하는 프롬프트를 만들었습니다: {WorkDirPath}"
-            : $"[{kindName}] 판별 완료 — 작업 폴더: {WorkDirPath}";
+            ? $"♻️ [{kindName}] 판별 완료 — 기존 작업 폴더를 찾았습니다. 이어서 진행하는 프롬프트를 만들었습니다: {currentWorkDir}"
+            : $"[{kindName}] 판별 완료 — 작업 폴더: {currentWorkDir}";
     }
 
     // ───────────────────────── 타겟 선택 / 프롬프트 ─────────────────────────
@@ -272,6 +274,7 @@ public partial class MainViewModel
 
     private async Task RegeneratePromptAsync(bool onlyIfUnmodified = false)
     {
+        if (IsClosed) return;
         var version = ++_promptVersion;
         var profile = _profile;
         var target = CleanPath(TargetFilePath);
@@ -280,30 +283,39 @@ public partial class MainViewModel
         var includePreservation = IncludePreservationMode;
         var toolsSnapshot = _cachedTools;
 
-        var (ws, tools) = await Task.Run(() =>
-        {
-            var inspected = WorkspaceInspector.Inspect(workDir, target);
-            var t = toolsSnapshot ?? ToolLocator.LocateAll();
-            return (inspected, t);
-        });
-
-        if (version != _promptVersion) return;
-
-        _cachedTools ??= tools;
-        _lastWorkspaceState = ws;
-        WorkspaceSummary = DescribeWorkspace(ws);
-
-        if (onlyIfUnmodified && PromptText != _lastGeneratedPrompt) return;
-
-        var ctx = new PromptContext(profile, target, workDir, detection, ws, tools, includePreservation);
-        _settingPrompt = true;
         try
         {
-            PromptText = _lastGeneratedPrompt = PromptBuilder.Build(ctx);
+            var (ws, tools) = await Task.Run(() =>
+            {
+                var inspected = WorkspaceInspector.Inspect(workDir, target);
+                var t = toolsSnapshot ?? ToolLocator.LocateAll();
+                return (inspected, t);
+            });
+
+            if (version != _promptVersion || IsClosed) return;
+
+            _cachedTools ??= tools;
+            _lastWorkspaceState = ws;
+            WorkspaceSummary = DescribeWorkspace(ws);
+
+            if (onlyIfUnmodified && PromptText != _lastGeneratedPrompt) return;
+
+            var ctx = new PromptContext(profile, target, workDir, detection, ws, tools, includePreservation);
+            _settingPrompt = true;
+            try
+            {
+                PromptText = _lastGeneratedPrompt = PromptBuilder.Build(ctx);
+            }
+            finally
+            {
+                _settingPrompt = false;
+            }
         }
-        finally
+        catch (Exception ex)
         {
-            _settingPrompt = false;
+            Debug.WriteLine($"[MainViewModel.RegeneratePromptAsync] 프롬프트 생성 오류: {ex}");
+            if (!IsClosed && version == _promptVersion)
+                StatusMessage = $"❌ 프롬프트 생성 오류: {ex.Message}";
         }
     }
 

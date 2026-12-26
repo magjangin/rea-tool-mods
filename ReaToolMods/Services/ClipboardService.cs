@@ -46,12 +46,12 @@ public static class ClipboardService
             };
             using var proc = Process.Start(psi);
             if (proc == null) return false;
-            await proc.StandardInput.WriteAsync(text);
-            proc.StandardInput.Close();
 
             using var cts = new CancellationTokenSource(5000);
             try
             {
+                await proc.StandardInput.WriteAsync(text.AsMemory(), cts.Token);
+                proc.StandardInput.Close();
                 await proc.WaitForExitAsync(cts.Token);
                 return proc.ExitCode == 0;
             }

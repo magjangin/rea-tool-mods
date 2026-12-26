@@ -44,4 +44,11 @@ public partial class MainWindow : Window
             vm.StatusMessage = $"❌ 드롭 처리 오류: {ex.Message}";
         }
     }
+
+    protected override void OnClosed(EventArgs e)
+    {
+        if (DataContext is MainViewModel vm)
+            vm.CancelPendingWork();
+        base.OnClosed(e);
+    }
 }

@@ -3,7 +3,7 @@
 > **Reverse Engineer Anything (REA) & Game Modding Workflow Helper**  
 > Avalonia UI (.NET 10) 기반의 8종 타겟(EXE · DLL · APK · APP + Unity IL2CPP · Mono · APK · APP) 분석 및 AI 에이전트 연동 도우미
 
-[![Version](https://img.shields.io/badge/version-1.12.3-blue?style=flat-square)](https://github.com/magjangin/rea-tool-mods/releases)
+[![Version](https://img.shields.io/badge/version-1.12.4-blue?style=flat-square)](https://github.com/magjangin/rea-tool-mods/releases)
 [![.NET Version](https://img.shields.io/badge/.NET-10.0-512BD4?style=flat-square&logo=dotnet&logoColor=white)](https://dotnet.microsoft.com/)
 [![Avalonia UI](https://img.shields.io/badge/Avalonia-12.2.2-9A4993?style=flat-square&logo=avalonia&logoColor=white)](https://avaloniaui.net/)
 [![REA Compatibility](https://img.shields.io/badge/REA-Compatible-1F6FEB?style=flat-square)](https://github.com/morluto/rea)
@@ -204,6 +204,14 @@ rea-tool-mods/
 ---
 
 ## 📝 릴리즈 노트 (Release Notes)
+
+### v1.12.4 (2026-12)
+- 🛡️ **비동기·창 종료·타임아웃·인자 안전성 보강:** `MainWindow.OnClosed` → `MainViewModel.CancelPendingWork()` 연결로 창 종료 후 디바운스/비동기 UI 콜백을 차단하고, `Interlocked.Exchange` + `CancelSafe`로 CTS 해제 경쟁을 제거. `LoadTargetAsync`에서 이전 타겟의 오래된 `_lastWorkspaceState`를 재사용해 상태 문구가 어긋나던 버그 수정 및 `RegeneratePromptAsync` 예외 방어 추가.
+- 🐛 **클립보드·프로세스·정규식·파일 열거 경계값 수정:** `ClipboardService`의 `clip.exe` `StandardInput.WriteAsync`를 5초 타임아웃 `CancellationToken` 범위 안으로 포함, `AgentLauncher` 실행 인자 끝 역슬래시(`H:\` 등) 따옴표 이스케이프 방지, `PromptBuilder.Steps`의 Unity 버전 정규식을 `[GeneratedRegex]` + `[0-9]` + `RegexOptions.CultureInvariant`로 통일, `WorkspaceInspector` 열거/파일 크기 조회에 `IgnoreInaccessible` 및 예외 방어 추가.
+- 🧹 **`.gitignore` 보안 보강:** `[Pp]ublish/` 대소문자 안전 패턴 및 `.env.*`, `*.keystore`, `*.jks`, `*.p12`, `*.pem` 무시 규칙 추가.
+
+### v1.12.3 (2026-12)
+- 🛡️ **정규식 `CultureInvariant` · 정수 파싱 방어 · 경로 정규화 · Process 핸들 해제:** `EnvironmentChecker`, `TargetDetector`, `TargetDetector.Engines`의 정규식과 `TryParse`를 `CultureInvariant`/명시적 `[0-9]`로 통일하고, `AgentLauncher`/`MainViewModel`의 `Process.Start` 반환 핸들 `using` 해제를 보강.
 
 ### v1.12.2 (2026-12)
 - 🛡️ **클립보드 폴백 인코딩·경로·예외 방어:** `ClipboardService` Windows `clip.exe` 폴백에서 UTF-16LE BOM(`UnicodeEncoding`)을 명시해 한글·이모지 깨짐과 `cmd.exe` 경유 오버헤드를 제거, `MainViewModel.OpenShell`의 `explorer.exe` 폴백 경로 따옴표 처리 및 예외 방어 추가, `BrowseFileAsync`/`BrowseFolderAsync`의 `Path.IsAbsoluteUri` 가드 보강.

@@ -33,6 +33,7 @@ public partial class MainViewModel : ViewModelBase
     private CancellationTokenSource? _workDirDebounceCts;
     private int _promptVersion;
     private int _detectVersion;
+    private int _isClosed;
     private string _lastGeneratedPrompt = "";
 
     // 사용자가 직접 고르거나 입력한 작업 폴더는 자동 네이밍으로 덮어쓰지 않음
@@ -146,7 +147,24 @@ public partial class MainViewModel : ViewModelBase
         }
 
         var v = typeof(MainViewModel).Assembly.GetName().Version;
-        return v != null ? $"v{v.Major}.{v.Minor}.{v.Build}" : "v1.12.2";
+        return v != null ? $"v{v.Major}.{v.Minor}.{v.Build}" : "v1.12.4";
+    }
+
+    private bool IsClosed => Volatile.Read(ref _isClosed) != 0;
+
+    /// <summary>창이 닫힐 때 대기 중인 디바운스·비동기 갱신 작업을 중단합니다.</summary>
+    public void CancelPendingWork()
+    {
+        Volatile.Write(ref _isClosed, 1);
+        CancelSafe(Interlocked.Exchange(ref _targetDebounceCts, null));
+        CancelSafe(Interlocked.Exchange(ref _workDirDebounceCts, null));
+    }
+
+    private static void CancelSafe(CancellationTokenSource? cts)
+    {
+        if (cts == null) return;
+        try { cts.Cancel(); }
+        catch (ObjectDisposedException) { }
     }
 
     private static Task RunOnUiAsync(Action action)

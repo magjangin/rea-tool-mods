@@ -12,8 +12,13 @@ tools/*
 !tools/README.md
 *.zip
 
-# dotenv files
+# dotenv files and signing secrets
 .env
+.env.*
+*.keystore
+*.jks
+*.p12
+*.pem
 
 # User-specific files
 *.rsuser
@@ -193,8 +198,8 @@ DocProject/Help/*.hhp
 DocProject/Help/Html2
 DocProject/Help/html
 
-# Click-Once directory
-publish/
+# Click-Once / publish directory
+[Pp]ublish/
 
 # Publish Web Output
 *.[Pp]ublish.xml

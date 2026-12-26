@@ -462,5 +462,20 @@ internal static class ViewModelAndResilienceTests
             bk2Detect.Kind == TargetKind.Exe &&
             godotDetect.Engine == "Godot" && godotDetect.Evidence.Any(e => e.Contains("GodotSharp.dll")),
             $"bundle={bundleDetect.Engine}, luac={luacDetect.Engine}, wx={wxDetect.Engine}, godot={godotDetect.Evidence.Count}");
+
+        // 19. UnityApk 숫자 버전 CultureInvariant 정규식 + 타겟 전환 시 stale _lastWorkspaceState 방지 + CancelPendingWork 멱등성
+        var nonAsciiVerDetect = new DetectionResult { FilePath = ctx.UnityApk, Kind = TargetKind.UnityApk, Backend = "IL2CPP", UnityVersion = "٢٠٢٢.٣.١٠f1" };
+        var nonAsciiVerPrompt = PromptBuilder.Build(new PromptContext(
+            TargetCatalog.Get(TargetKind.UnityApk), ctx.UnityApk, Path.Combine(ctx.Work, "NonAsciiVerWork"), nonAsciiVerDetect, WorkspaceState.Missing, ctx.Tools));
+        var asciiVerDetect = new DetectionResult { FilePath = ctx.UnityApk, Kind = TargetKind.UnityApk, Backend = "IL2CPP", UnityVersion = "2022.3.10f1" };
+        var asciiVerPrompt = PromptBuilder.Build(new PromptContext(
+            TargetCatalog.Get(TargetKind.UnityApk), ctx.UnityApk, Path.Combine(ctx.Work, "AsciiVerWork"), asciiVerDetect, WorkspaceState.Missing, ctx.Tools));
+        var cancelVm = new MainViewModel();
+        cancelVm.CancelPendingWork();
+        cancelVm.CancelPendingWork();
+        ctx.Check("D.내성", "Unity 버전 정규식 CultureInvariant 및 CancelPendingWork 멱등성",
+            nonAsciiVerPrompt.Contains("<Unity 버전, 예: 2022.3.10>") &&
+            asciiVerPrompt.Contains("--force-unity-version \"2022.3.10\""),
+            "비ASCII 숫자 거부 및 ASCII 숫자 추출 확인");
     }
 }

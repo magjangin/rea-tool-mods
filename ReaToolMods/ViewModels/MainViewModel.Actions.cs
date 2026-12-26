@@ -22,8 +22,10 @@ public partial class MainViewModel
         {
             var results = await EnvironmentChecker.RunAsync(_detection);
             var tools = await Task.Run(ToolLocator.LocateAll);
+            if (IsClosed) return;
             await RunOnUiAsync(() =>
             {
+                if (IsClosed) return;
                 _cachedTools = tools;
                 EnvironmentChecks.Clear();
                 EnvironmentChecks.AddRange(results);
@@ -34,11 +36,13 @@ public partial class MainViewModel
         }
         catch (Exception ex)
         {
-            await RunOnUiAsync(() => EnvironmentSummary = $"환경 점검 중 오류: {ex.Message}");
+            if (!IsClosed)
+                await RunOnUiAsync(() => EnvironmentSummary = $"환경 점검 중 오류: {ex.Message}");
         }
         finally
         {
-            await RunOnUiAsync(() => IsCheckingEnvironment = false);
+            if (!IsClosed)
+                await RunOnUiAsync(() => IsCheckingEnvironment = false);
         }
     }
 
@@ -158,6 +162,7 @@ public partial class MainViewModel
             var workDir = WorkDirPath;
             var target = CleanPath(TargetFilePath);
             var ws = await Task.Run(() => WorkspaceInspector.Inspect(workDir, target));
+            if (IsClosed) return;
             _lastWorkspaceState = ws;
             WorkspaceSummary = DescribeWorkspace(ws);
         }

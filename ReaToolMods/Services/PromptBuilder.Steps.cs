@@ -8,6 +8,9 @@ namespace ReaToolMods.Services;
 
 public static partial class PromptBuilder
 {
+    [GeneratedRegex(@"^([0-9]+\.[0-9]+\.[0-9]+)", RegexOptions.CultureInvariant)]
+    private static partial Regex UnityNumericVersionRegex();
+
     // ───────────────────────── 타겟별 단계 ─────────────────────────
 
     private static string Steps(PromptContext ctx) => ctx.Profile.Kind switch
@@ -330,7 +333,7 @@ public static partial class PromptBuilder
         var libil2cpp = $@"{unzipped}\lib\{abi}\libil2cpp.so";
         var metadata = $@"{unzipped}\assets\bin\Data\Managed\Metadata\global-metadata.dat";
         // Cpp2IL 2022.0.x는 버전을 숫자로만 파싱함: "2022.3.10f1" → FormatException, "2022.3.10" → OK
-        var unityVersion = d?.UnityVersion is { } uv && Regex.Match(uv, @"^\d+\.\d+\.\d+") is { Success: true } numeric
+        var unityVersion = d?.UnityVersion is { } uv && UnityNumericVersionRegex().Match(uv) is { Success: true } numeric
             ? numeric.Value
             : "<Unity 버전, 예: 2022.3.10>";
         var il2cpp = $"""

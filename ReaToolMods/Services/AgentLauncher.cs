@@ -97,7 +97,7 @@ public static class AgentLauncher
             using var _ = Process.Start(new ProcessStartInfo
             {
                 FileName = app.ExecutablePath,
-                Arguments = app.OpenWorkDirOnLaunch && !string.IsNullOrWhiteSpace(workDir) ? $"\"{workDir}\"" : "",
+                Arguments = app.OpenWorkDirOnLaunch && !string.IsNullOrWhiteSpace(workDir) ? QuoteProcessArg(workDir) : "",
                 UseShellExecute = true
             });
 
@@ -117,5 +117,13 @@ public static class AgentLauncher
         }
 
         return $"📋 클립보드에 프롬프트가 복사되었습니다. ({app.DisplayName}를 열고 붙여넣으세요)";
+    }
+
+    private static string QuoteProcessArg(string value)
+    {
+        var trimmed = Path.TrimEndingDirectorySeparator(value.Trim().Trim('"'));
+        // 드라이브 루트(예: "H:\")처럼 끝이 역슬래시로 남으면 닫는 따옴표가 이스케이프되므로 이중 역슬래시 처리
+        if (trimmed.EndsWith('\\')) trimmed += '\\';
+        return $"\"{trimmed}\"";
     }
 }
